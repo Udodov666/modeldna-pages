@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d8e9c7">
+<title>Тихая поляна</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#344d38}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#d5e9dc}canvas{display:block;width:100%;height:100%;touch-action:none}
+#scene{position:fixed;inset:0} .glass{background:rgba(255,255,246,.79);border:1px solid rgba(255,255,255,.75);box-shadow:0 12px 40px rgba(55,77,57,.12);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.heading{position:absolute;left:24px;top:22px;border-radius:19px;padding:15px 20px;pointer-events:none}.eyebrow{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#78916e;font-weight:800}.heading h1{font-family:Georgia,serif;font-weight:400;font-size:27px;letter-spacing:-.03em;margin:3px 0 4px}.heading p{font-size:12px;margin:0;color:#718370}
+.controls{position:absolute;right:24px;top:22px;width:245px;border-radius:19px;padding:17px 19px}.control-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.control-head label{font-size:12px;font-weight:750}.time-label{font-size:11px;color:#8b7758;font-weight:700}input[type=range]{width:100%;accent-color:#6f9569;margin:14px 0 6px;cursor:pointer}.range-labels{display:flex;justify-content:space-between;color:#8c9a86;font-size:10px}
+.hint{position:absolute;left:24px;bottom:22px;padding:10px 15px;border-radius:30px;color:#647a62;font-size:11px;pointer-events:none}.quote{position:absolute;left:50%;bottom:25px;transform:translate(-50%,15px);width:min(460px,calc(100% - 32px));padding:18px 48px 18px 22px;border-radius:18px;opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s;text-align:left}.quote.visible{opacity:1;visibility:visible;transform:translate(-50%,0)}.quote small{color:#8b9a7d;text-transform:uppercase;font-size:10px;letter-spacing:.17em;font-weight:800}.quote p{font:italic 17px/1.4 Georgia,serif;color:#3e5842;margin:7px 0 0}.quote button{position:absolute;right:13px;top:11px;border:0;background:transparent;color:#789078;font-size:23px;cursor:pointer}.error{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#e4efdc;color:#4c624d;padding:24px}.error[hidden]{display:none}
+@media(max-width:650px){.heading{left:12px;top:12px;padding:12px;width:calc(100% - 201px)}.eyebrow{font-size:8px;letter-spacing:.12em}.heading h1{font-size:20px;white-space:nowrap}.heading p{font-size:10px}.controls{right:12px;top:12px;width:165px;padding:12px}.control-head{display:block}.time-label{display:block;margin-top:3px}.range-labels{font-size:9px}.hint{left:12px;bottom:12px;max-width:210px;font-size:10px}.quote{bottom:15px}.quote.visible~.hint{display:none}}
+</style>
+</head>
+<body>
+<div id="scene" aria-label="Интерактивная трёхмерная поляна с зайцами"></div>
+<header class="heading glass"><div class="eyebrow">маленький мир природы</div><h1>Тихая поляна</h1><p>Остановитесь на минутку</p></header>
+<section class="controls glass" aria-label="Время суток"><div class="control-head"><label for="daytime">Время суток</label><span id="timeName" class="time-label">День</span></div><input id="daytime" type="range" min="0" max="100" value="12" aria-label="Время суток"><div class="range-labels"><span>День</span><span>Закат</span><span>Сумерки</span></div></section>
+<div id="quote" class="quote glass" role="status" aria-live="polite"><small id="quoteName"></small><p id="quoteText"></p><button id="closeQuote" aria-label="Закрыть цитату">×</button></div>
+<div class="hint glass">Потяните, чтобы вращать · колёсико — приблизить · нажмите на объект</div>
+<div id="error" class="error" hidden>Не удалось открыть поляну. Проверьте подключение к интернету и поддержку WebGL в браузере.</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const error = document.getElementById('error');
+if (!window.THREE) { error.hidden = false; return; }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({antialias:true,alpha:false}); }
+catch (e) { error.hidden = false; return; }
+const root=document.getElementById('scene');
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+root.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#b9deea');scene.fog=new THREE.Fog('#b9deea',22,52);
+const camera=new THREE.PerspectiveCamera(innerWidth<650?48:38,innerWidth/innerHeight,.1,100);
+const look=new THREE.Vector3(0,1.5,0);let azimuth=.1,elevation=.38,distance=19;
+function updateCamera(){const h=Math.cos(elevation)*distance;camera.position.set(look.x+Math.sin(azimuth)*h,look.y+Math.sin(elevation)*distance,look.z+Math.cos(azimuth)*h);camera.lookAt(look)}updateCamera();
+const hemi=new THREE.HemisphereLight(0xeafaff,0x789450,1.8);scene.add(hemi);
+const sunLight=new THREE.DirectionalLight(0xffedc8,2.25);sunLight.position.set(-7,11,5);sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);sunLight.shadow.camera.left=-12;sunLight.shadow.camera.right=12;sunLight.shadow.camera.top=12;sunLight.shadow.camera.bottom=-12;sunLight.shadow.camera.near=.5;sunLight.shadow.camera.far=40;sunLight.shadow.normalBias=.025;scene.add(sunLight);scene.add(sunLight.target);
+const sun=new THREE.Mesh(new THREE.SphereGeometry(.65,24,16),new THREE.MeshBasicMaterial({color:0xffefa8}));scene.add(sun);
+const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const mats={grass:mat('#88ad5b'),earth:mat('#805d3f'),bark:mat('#8b5f3b'),bark2:mat('#a6794d'),leaf:mat('#729d50'),leaf2:mat('#8db85d'),leaf3:mat('#628d48'),rock:mat('#a5ad9e'),stone2:mat('#c0c5b5'),white:mat('#faf8e8'),yellow:mat('#f4c34f'),stem:mat('#5f8e49'),pink:mat('#ed8da0'),orange:mat('#f4a354'),cream:mat('#e9d7bc'),brown:mat('#a98268'),gray:mat('#c6bfb1'),dark:mat('#403b37'),inner:mat('#eaa8a8')};
+function mesh(geo,material,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function ball(parent,material,x,y,z,sx,sy,sz){const m=mesh(new THREE.SphereGeometry(1,20,14),material,parent,x,y,z);m.scale.set(sx,sy,sz);return m}
+const messages={
+ meadow:['Поляна','«В каждом мгновении природы есть что-то чудесное».'],
+ tree:['Дерево','«Терпение растёт тихо, как дерево».'],
+ stump:['Пень','«Даже у старой истории может быть новое начало».'],
+ rocks:['Камни','«Иногда лучшее путешествие начинается с привала».'],
+ bushes:['Кусты','«У каждого маленького существа должно быть своё укрытие».'],
+ flower:['Цветы','«Маленькая радость тоже умеет расцвести».'],
+ cloud:['Облака','«Пусть мысли плывут так же спокойно, как облака».'],
+ sun:['Солнце','«Свет можно найти даже в самом тихом дне».'],
+ butterfly:['Бабочка','«Красота любит тех, кто умеет замечать».'],
+ big:['Большой заяц','«Нежность делает нас сильнее».'],
+ medium:['Средний заяц','«Самые добрые приключения начинаются рядом с домом».'],
+ small:['Зайчонок','«Мир полон чудес для тех, кто смотрит внимательно».']};
+function tag(obj,key){obj.userData.pick=key;return obj}tag(sun,'sun');
+// The shallow island and its soft, irregular edge.
+const ground=mesh(new THREE.CylinderGeometry(8.2,7.9,.48,64),mats.grass,scene,0,-.25,0);tag(ground,'meadow');
+const side=mesh(new THREE.CylinderGeometry(7.9,7.65,.55,64),mats.earth,scene,0,-.68,0);side.receiveShadow=true;tag(side,'meadow');
+// A tree assembled from trunk, branches and clusters of foliage.
+const tree=tag(new THREE.Group(),'tree');tree.position.set(-4.2,0,-2.3);scene.add(tree);
+mesh(new THREE.CylinderGeometry(.34,.57,3.6,12),mats.bark,tree,0,1.8,0);
+function branch(x,y,z,rot){const b=mesh(new THREE.CylinderGeometry(.13,.22,1.6,9),mats.bark,tree,x,y,z);b.rotation.z=rot}
+branch(-.48,3,0,.75);branch(.47,3.1,0,-.8);
+[[0,4.15,0,1.45,1.2,1.2],[-1.0,3.75,0,1.05,.95,1.05],[.95,3.8,.05,1.05,1.0,1.0],[0,3.85,.8,1.15,.9,1],[-.55,4.65,.2,1.05,.9,.9],[.6,4.6,-.25,1.1,.9,1]].forEach((a,i)=>ball(tree,[mats.leaf,mats.leaf2,mats.leaf3][i%3],...a));
+const stump=tag(new THREE.Group(),'stump');stump.position.set(3.3,0,-1.55);scene.add(stump);mesh(new THREE.CylinderGeometry(.55,.67,.85,14),mats.bark,stump,0,.42,0);mesh(new THREE.CylinderGeometry(.52,.54,.035,14),mats.bark2,stump,0,.86,0);
+for(let i=0;i<12;i++){const a=i*Math.PI*2/12;const stripe=mesh(new THREE.CylinderGeometry(.022,.035,.7,5),mats.bark2,stump,Math.sin(a)*.56,.4,Math.cos(a)*.56);stripe.rotation.z=.04}
+function bush(x,z,s){const g=tag(new THREE.Group(),'bushes');g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);[[0,.48,0,.7,.6,.55],[-.52,.35,.1,.51,.44,.45],[.54,.37,.03,.53,.46,.45],[0,.72,-.2,.52,.48,.47]].forEach((v,i)=>ball(g,i%2?mats.leaf3:mats.leaf,...v));return g}
+bush(4.7,-2.8,1.25);bush(-5.9,-.3,.9);bush(5.9,1.5,.8);
+function rock(x,z,s){const r=mesh(new THREE.DodecahedronGeometry(1,0),Math.random()>.5?mats.rock:mats.stone2,scene,x,s*.34,z);r.scale.set(s,s*.55,s*.75);r.rotation.y=Math.random()*3;tag(r,'rocks')}
+[[1.9,-3.8,.65],[-2.7,1.2,.43],[4.2,2.7,.45],[-5,2.5,.5],[.3,-4.4,.35]].forEach(a=>rock(...a));
+// Instanced blades share one draw call; their tips bend independently in the wind.
+const bladeGeo=new THREE.PlaneGeometry(.065,.36,1,3);bladeGeo.translate(0,.18,0);
+const bladeMat=new THREE.MeshStandardMaterial({color:0x729b4f,side:THREE.DoubleSide,roughness:1});
+const wind={value:0};bladeMat.onBeforeCompile=shader=>{shader.uniforms.windTime=wind;shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float windTime;').replace('#include <begin_vertex>','#include <begin_vertex>\nfloat wave = sin(windTime * 1.4 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 1.3);\ntransformed.x += wave * 0.10 * uv.y * uv.y;')};
+const blades=new THREE.InstancedMesh(bladeGeo,bladeMat,5600);blades.frustumCulled=false;const dummy=new THREE.Object3D();
+for(let i=0;i<5600;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*7.8;dummy.position.set(Math.cos(a)*r,.005,Math.sin(a)*r);dummy.rotation.set(0,Math.random()*Math.PI,0);dummy.scale.set(.6+Math.random()*.8,.45+Math.random()*.9,1);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);blades.setColorAt(i,new THREE.Color().setHSL(.25+Math.random()*.06,.32+Math.random()*.16,.42+Math.random()*.12))}scene.add(blades);
+function flower(x,z,tulip,scale){const g=tag(new THREE.Group(),'flower');g.position.set(x,0,z);g.scale.setScalar(scale);scene.add(g);mesh(new THREE.CylinderGeometry(.018,.024,.48,5),mats.stem,g,0,.24,0);if(tulip){const cup=mesh(new THREE.SphereGeometry(.15,10,8,0,Math.PI*2,0,Math.PI*.7),Math.random()>.5?mats.pink:mats.orange,g,0,.49,0);cup.rotation.x=Math.PI}else{ball(g,mats.yellow,0,.5,0,.09,.06,.09);for(let i=0;i<7;i++){let a=i*Math.PI*2/7;const p=ball(g,mats.white,Math.cos(a)*.13,.49,Math.sin(a)*.13,.095,.025,.045);p.rotation.y=-a}}}
+for(let i=0;i<64;i++){let a=Math.random()*Math.PI*2,r=2+Math.sqrt(Math.random())*5.5;flower(Math.cos(a)*r,Math.sin(a)*r,i%4===0,.7+Math.random()*.6)}
+const clouds=[];function cloud(x,y,z,s){const g=tag(new THREE.Group(),'cloud');g.position.set(x,y,z);g.scale.setScalar(s);[[0,0,0,.85,.34,.4],[-.55,-.05,0,.55,.3,.35],[.55,-.03,0,.6,.32,.36],[.05,.18,0,.48,.37,.4]].forEach(v=>ball(g,mats.white,...v));scene.add(g);clouds.push({g,base:x,speed:.14+Math.random()*.12})}
+cloud(-4.4,4.8,-6,1.1);cloud(1,5.4,-7,1.05);cloud(5.5,5,-6,.85);
+// Rabbits are parented so ears, head, feet and nose can move separately.
+const rabbits=[];function rabbit(x,z,scale,material,key,phase){const g=tag(new THREE.Group(),key);g.position.set(x,0,z);g.scale.setScalar(scale);scene.add(g);const body=new THREE.Group();g.add(body);
+ball(body,material,0,.54,-.15,.46,.53,.59);ball(body,mats.white,0,.45,.37,.28,.3,.1);ball(body,mats.white,0,.43,-.73,.19,.19,.18);
+const head=new THREE.Group();head.position.set(0,1.08,.28);body.add(head);ball(head,material,0,0,0,.38,.37,.34);ball(head,mats.white,0,-.12,.29,.22,.14,.12);
+for(const side of [-1,1]){const ear=new THREE.Group();ear.position.set(side*.19,.23,-.04);head.add(ear);ear.rotation.z=side*-.15;ball(ear,material,0,.34,0,.13,.42,.105);ball(ear,mats.inner,0,.35,.085,.075,.32,.028);ear.userData.side=side;head.userData['ear'+side]=ear;ball(head,mats.dark,side*.18,.035,.29,.043,.052,.03);ball(head,mats.white,side*.19,.05,.314,.012,.014,.01)}
+const nose=ball(head,mats.inner,0,-.105,.408,.065,.045,.035);
+const feet=[];for(const side of [-1,1]){const foot=ball(body,material,side*.27,.16,.32,.19,.13,.32);feet.push(foot);const arm=ball(body,material,side*.36,.48,.27,.13,.23,.14);arm.rotation.z=side*.35}
+rabbits.push({g,body,head,nose,feet,phase,key,origin:new THREE.Vector3(x,0,z),escape:null});return g}
+rabbit(-1.55,1.25,1.13,mats.cream,'big',.4);rabbit(.5,-.4,.88,mats.brown,'medium',2.1);rabbit(1.75,1.75,.64,mats.gray,'small',3.4);
+const butterflies=[];function butterfly(x,y,z,color,phase){const g=tag(new THREE.Group(),'butterfly');scene.add(g);const b=mesh(new THREE.SphereGeometry(.065,8,6),mats.dark,g);b.scale.set(.5,.5,2);let wings=[];for(const side of [-1,1]){const w=ball(g,mat(color),side*.12,.02,0,.14,.095,.035);w.rotation.z=side*.45;wings.push(w)}butterflies.push({g,x,y,z,phase,wings})}
+butterfly(-2,2.1,1,'#f4c55a',0);butterfly(2.5,1.8,-1,'#e7a0b9',2);butterfly(.4,2.5,-3,'#f7eee1',4);
+const daySlider=document.getElementById('daytime'),timeName=document.getElementById('timeName');
+const palette=[{sky:'#b9deea',fog:'#b9deea',sun:'#fff0b0',light:'#fff0d1',hemi:'#eafaff',ground:'#789450',intensity:2.25,ambient:1.8},{sky:'#efb59b',fog:'#efb59b',sun:'#ffd18a',light:'#ffad74',hemi:'#ffd7bc',ground:'#917850',intensity:1.6,ambient:1.35},{sky:'#586b91',fog:'#586b91',sun:'#f2ae83',light:'#d7a2a6',hemi:'#aab9df',ground:'#4b5961',intensity:.75,ambient:1.05}];
+function mixColor(a,b,t){return new THREE.Color(a).lerp(new THREE.Color(b),t)}
+function setTime(){let t=Number(daySlider.value)/100,index=t<.5?0:1,f=t<.5?t*2:(t-.5)*2,a=palette[index],b=palette[index+1];scene.background.copy(mixColor(a.sky,b.sky,f));scene.fog.color.copy(mixColor(a.fog,b.fog,f));sun.material.color.copy(mixColor(a.sun,b.sun,f));sunLight.color.copy(mixColor(a.light,b.light,f));hemi.color.copy(mixColor(a.hemi,b.hemi,f));hemi.groundColor.copy(mixColor(a.ground,b.ground,f));sunLight.intensity=THREE.MathUtils.lerp(a.intensity,b.intensity,f);hemi.intensity=THREE.MathUtils.lerp(a.ambient,b.ambient,f);const angle=1.25-t*1.12;sun.position.set(5,Math.sin(angle)*4+2,-7);sunLight.position.set(-7,Math.max(1.4,Math.sin(angle)*11),5-t*4);timeName.textContent=t<.3?'День':t<.7?'Закат':'Сумерки'}daySlider.addEventListener('input',setTime);setTime();
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),quote=document.getElementById('quote');
+function pick(x,y){mouse.set(x/innerWidth*2-1,-y/innerHeight*2+1);ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(scene.children,true);for(const hit of hits){let obj=hit.object;while(obj&&!obj.userData.pick)obj=obj.parent;if(!obj)continue;const key=obj.userData.pick,info=messages[key];if(!info)continue;document.getElementById('quoteName').textContent=info[0];document.getElementById('quoteText').textContent=info[1];quote.classList.add('visible');if(key==='small'){const r=rabbits.find(v=>v.key==='small');if(!r.escape)r.escape={start:clock.getElapsedTime(),from:r.g.position.clone(),to:new THREE.Vector3(4.35,0,-2.45)}}break}}
+document.getElementById('closeQuote').addEventListener('click',()=>quote.classList.remove('visible'));
+let pointer=null;renderer.domElement.addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;if(Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>5)pointer.moved=true;azimuth-=dx*.006;elevation=THREE.MathUtils.clamp(elevation+dy*.004,.15,1.05);pointer.lastX=e.clientX;pointer.lastY=e.clientY;updateCamera()});
+renderer.domElement.addEventListener('pointerup',e=>{if(pointer&&!pointer.moved)pick(e.clientX,e.clientY);pointer=null});renderer.domElement.addEventListener('pointercancel',()=>{pointer=null});
+renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();distance=THREE.MathUtils.clamp(distance+e.deltaY*.008,10,25);updateCamera()},{passive:false});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<650?48:38;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();wind.value=t;
+clouds.forEach(c=>{c.g.position.x=((c.base+t*c.speed+15)%30)-15});
+butterflies.forEach(b=>{b.g.position.set(b.x+Math.sin(t*.6+b.phase)*1.1,b.y+Math.sin(t*1.5+b.phase)*.24,b.z+Math.cos(t*.48+b.phase)*.8);b.g.rotation.y=Math.sin(t*.6+b.phase)*.5;b.wings.forEach((w,i)=>{w.rotation.y=(i?1:-1)*(.2+Math.abs(Math.sin(t*11+b.phase))*1.05)})});
+rabbits.forEach(r=>{let hop=0,progress=((t+r.phase)%5.6)/5.6;if(progress<.27)hop=Math.pow(Math.sin(Math.PI*progress/.27),1.2)*.42;
+if(r.escape){const elapsed=t-r.escape.start;let u;if(elapsed<2.6){u=elapsed/2.6;r.g.position.lerpVectors(r.escape.from,r.escape.to,u);hop=Math.pow(Math.abs(Math.sin(u*Math.PI*4)),1.3)*.65;r.g.rotation.y=Math.atan2(r.escape.to.x-r.escape.from.x,r.escape.to.z-r.escape.from.z)}else if(elapsed<5){r.g.position.copy(r.escape.to);hop=0}else if(elapsed<8){u=(elapsed-5)/3;r.g.position.lerpVectors(r.escape.to,r.origin,u);hop=Math.pow(Math.abs(Math.sin(u*Math.PI*4)),1.3)*.48;r.g.rotation.y=Math.atan2(r.origin.x-r.escape.to.x,r.origin.z-r.escape.to.z)}else{r.g.position.copy(r.origin);r.g.rotation.y=0;r.escape=null}}
+r.body.position.y=hop+(hop===0?Math.sin(t*2+r.phase)*.008:0);r.body.scale.y=hop>.02?1.03:1-.025*Math.exp(-Math.pow((progress-.28)*30,2));r.head.rotation.y=Math.sin(t*.75+r.phase)*.13;r.head.rotation.z=Math.sin(t*.9+r.phase)*.035;for(const side of [-1,1])r.head.userData['ear'+side].rotation.z=side*(-.15+Math.sin(t*2.1+r.phase+side)*.08);r.nose.position.y=-.105+Math.sin(t*11+r.phase)*.01;r.feet.forEach((f,i)=>f.rotation.x=(i?1:-1)*hop*.25)});
+renderer.render(scene,camera)}animate();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3877 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Заячья поляна — интерактивный 3D-мир</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --glass-bg: rgba(255, 252, 244, 0.72);
+      --glass-bg-strong: rgba(255, 252, 245, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-shadow: 0 12px 36px rgba(26, 48, 32, 0.14), 0 2px 8px rgba(26, 48, 32, 0.06);
+      --ink: #1e2f22;
+      --ink-soft: #4e6152;
+      --ink-title: #1b2d20;
+      --title-shadow: 0 2px 18px rgba(255, 253, 245, 0.72), 0 1px 2px rgba(255, 255, 255, 0.55);
+      --accent: #c97d28;
+      --accent-soft: rgba(201, 125, 40, 0.15);
+      --thumb-bg: #fff8e1;
+      --thumb-ring: #f2a93b;
+      --thumb-glow: rgba(247, 183, 66, 0.55);
+      --btn-hover: rgba(255, 255, 255, 0.92);
+    }
+
+    body[data-mood="sunset"] {
+      --glass-bg: rgba(46, 26, 36, 0.56);
+      --glass-bg-strong: rgba(44, 24, 34, 0.74);
+      --glass-border: rgba(255, 206, 168, 0.34);
+      --glass-shadow: 0 14px 40px rgba(28, 10, 20, 0.34), 0 2px 8px rgba(255, 148, 92, 0.12);
+      --ink: #fff4e8;
+      --ink-soft: #f0cbb4;
+      --ink-title: #fff6ec;
+      --title-shadow: 0 2px 18px rgba(56, 18, 28, 0.65), 0 1px 3px rgba(30, 8, 16, 0.5);
+      --accent: #ffa463;
+      --accent-soft: rgba(255, 164, 99, 0.2);
+      --thumb-bg: #ffe3c2;
+      --thumb-ring: #ff7e47;
+      --thumb-glow: rgba(255, 126, 71, 0.65);
+      --btn-hover: rgba(74, 38, 52, 0.8);
+    }
+
+    body[data-mood="twilight"] {
+      --glass-bg: rgba(16, 22, 46, 0.66);
+      --glass-bg-strong: rgba(15, 20, 44, 0.82);
+      --glass-border: rgba(176, 198, 255, 0.25);
+      --glass-shadow: 0 16px 44px rgba(5, 8, 24, 0.5), 0 2px 10px rgba(120, 150, 255, 0.1);
+      --ink: #eef2ff;
+      --ink-soft: #b3c0e6;
+      --ink-title: #f2f5ff;
+      --title-shadow: 0 2px 18px rgba(6, 10, 28, 0.8), 0 1px 3px rgba(6, 10, 28, 0.6);
+      --accent: #f5d36b;
+      --accent-soft: rgba(245, 211, 107, 0.18);
+      --thumb-bg: #eef2ff;
+      --thumb-ring: #9eb4ff;
+      --thumb-glow: rgba(168, 190, 255, 0.62);
+      --btn-hover: rgba(30, 40, 78, 0.86);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #9fd0ea;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: var(--ink);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #scene-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #scene-wrap:active { cursor: grabbing; }
+    #scene-wrap.is-hovering { cursor: pointer; }
+    #scene-wrap canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+    /* Loading veil */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: linear-gradient(180deg, #a7d5ec 0%, #e6f2e2 62%, #b9d79b 100%);
+      color: #213626;
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .loader-sub {
+      font-size: 0.9rem;
+      color: #3f5844;
+      text-align: center;
+      max-width: 340px;
+      line-height: 1.5;
+      padding: 0 16px;
+    }
+    .loader-dots { display: flex; gap: 7px; margin-top: 2px; }
+    .loader-dots span {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #4e7d47;
+      animation: hopDot 1.1s infinite ease-in-out;
+    }
+    .loader-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .loader-dots span:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes hopDot {
+      0%, 80%, 100% { transform: translateY(0) scale(0.85); opacity: 0.45; }
+      40% { transform: translateY(-9px) scale(1.1); opacity: 1; }
+    }
+
+    /* Header */
+    .hud-header {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: min(68vw, 380px);
+    }
+    .hud-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(1.75rem, 2.9vw, 2.35rem);
+      font-weight: 600;
+      line-height: 1.05;
+      color: var(--ink-title);
+      text-shadow: var(--title-shadow);
+      transition: color 0.5s ease, text-shadow 0.5s ease;
+    }
+    .hud-hint {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      color: var(--ink-title);
+      opacity: 0.84;
+      text-shadow: var(--title-shadow);
+      transition: opacity 0.8s ease, color 0.5s ease, text-shadow 0.5s ease;
+    }
+    .hud-hint.dimmed { opacity: 0.5; }
+
+    /* Top-right icon buttons */
+    .hud-actions {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--ink);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--glass-shadow);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, transform 0.2s ease, box-shadow 0.35s ease;
+    }
+    .icon-btn:hover { background: var(--btn-hover); transform: translateY(-1px); }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-btn.is-active { border-color: var(--accent); color: var(--accent); }
+
+    /* Hover tooltip */
+    #hover-tip {
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 15;
+      pointer-events: none;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: var(--ink);
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+      opacity: 0;
+      transform: translate3d(-999px, -999px, 0) scale(0.94);
+      transition: opacity 0.16s ease, background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+      white-space: nowrap;
+    }
+    #hover-tip.visible { opacity: 1; }
+
+    /* Quote card */
+    #quote-card {
+      position: fixed;
+      left: 24px;
+      bottom: 98px;
+      z-index: 12;
+      width: min(390px, calc(100vw - 32px));
+      padding: 18px 20px 17px;
+      border-radius: 20px;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--glass-shadow);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(14px) scale(0.98);
+      transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.36s ease,
+                  background-color 0.5s ease,
+                  border-color 0.5s ease,
+                  color 0.5s ease,
+                  box-shadow 0.5s ease;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #quote-card.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+    .quote-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .quote-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .quote-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+    .quote-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-soft);
+      transition: color 0.4s ease;
+    }
+    .quote-badge {
+      font-size: 0.68rem;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: none;
+    }
+    .quote-badge.visible { display: inline-block; }
+    .quote-close {
+      width: 26px; height: 26px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink-soft);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .quote-close:hover { background: var(--accent-soft); color: var(--ink); }
+    .quote-close svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    .quote-text {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-weight: 500;
+      font-size: clamp(1.18rem, 1.8vw, 1.34rem);
+      line-height: 1.36;
+      color: var(--ink);
+      transition: color 0.4s ease;
+    }
+    .quote-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 11px;
+      min-height: 16px;
+    }
+    .quote-author {
+      font-size: 0.76rem;
+      color: var(--ink-soft);
+      letter-spacing: 0.01em;
+    }
+    .quote-action {
+      display: none;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.18s ease, background-color 0.2s ease;
+    }
+    .quote-action.visible { display: inline-flex; align-items: center; gap: 5px; }
+    .quote-action:hover { transform: translateY(-1px); background: var(--accent); color: #1b1612; }
+
+    /* Time-of-day dock */
+    .time-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: min(400px, calc(100vw - 28px));
+      padding: 11px 18px 12px;
+      border-radius: 22px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--glass-shadow);
+      transition: background-color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
+    }
+    .time-labels {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .time-preset {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 999px;
+      transition: color 0.25s ease, background-color 0.25s ease;
+    }
+    .time-preset svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .time-preset:hover { color: var(--ink); }
+    .time-preset.active { color: var(--ink); font-weight: 600; background: var(--accent-soft); }
+
+    .slider-wrap { position: relative; display: flex; align-items: center; height: 22px; }
+    #time-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      background: linear-gradient(90deg, #6ec0f0 0%, #f6d57a 32%, #f48752 58%, #8e4c7c 80%, #243063 100%);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+    #time-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: var(--thumb-bg);
+      border: 2.5px solid var(--thumb-ring);
+      box-shadow: 0 0 0 4px var(--thumb-glow), 0 2px 6px rgba(0, 0, 0, 0.28);
+      cursor: grab;
+      transition: transform 0.16s ease, background-color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+    }
+    #time-slider::-webkit-slider-thumb:hover { transform: scale(1.12); }
+    #time-slider:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.06); }
+    #time-slider::-moz-range-thumb {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: var(--thumb-bg);
+      border: 2.5px solid var(--thumb-ring);
+      box-shadow: 0 0 0 4px var(--thumb-glow), 0 2px 6px rgba(0, 0, 0, 0.28);
+      cursor: grab;
+      transition: transform 0.16s ease, background-color 0.4s ease, border-color 0.4s ease;
+    }
+
+    @media (max-width: 720px) {
+      .hud-header { top: 14px; left: 16px; max-width: calc(100vw - 120px); }
+      .hud-actions { top: 14px; right: 14px; }
+      .hud-hint { font-size: 0.72rem; }
+      #quote-card { left: 16px; right: 16px; width: auto; bottom: 96px; padding: 14px 16px; }
+      .time-dock { bottom: 14px; padding: 10px 15px; }
+      #hover-tip { display: none; }
+    }
+  </style>
+</head>
+<body data-mood="day">
+  <div id="loader" role="status" aria-live="polite">
+    <div class="loader-title">Заячья поляна</div>
+    <div class="loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="loader-sub" id="loader-msg">Пробуждаем траву, солнце и зайцев…</div>
+  </div>
+
+  <div id="scene-wrap" aria-label="Интерактивная 3D-поляна с зайцами"></div>
+
+  <header class="hud-header">
+    <h1 class="hud-title">Заячья поляна</h1>
+    <p class="hud-hint" id="hud-hint">Нажимайте на зайцев и предметы · тяните, чтобы осмотреться</p>
+  </header>
+
+  <div class="hud-actions">
+    <button class="icon-btn" id="btn-audio" type="button" title="Звуки природы" aria-label="Включить или выключить звуки природы" aria-pressed="false">
+      <svg id="icon-sound-off" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="icon-sound-on" viewBox="0 0 24 24" style="display:none"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-reset" type="button" title="Сбросить камеру" aria-label="Сбросить вид камеры">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <div id="hover-tip" aria-hidden="true"></div>
+
+  <aside id="quote-card" role="dialog" aria-live="polite" aria-label="Цитата">
+    <div class="quote-top">
+      <div class="quote-meta">
+        <span class="quote-dot"></span>
+        <span class="quote-label" id="quote-label">Поляна</span>
+        <span class="quote-badge" id="quote-badge"></span>
+      </div>
+      <button class="quote-close" id="quote-close" type="button" aria-label="Закрыть цитату">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p class="quote-text" id="quote-text"></p>
+    <div class="quote-footer" id="quote-footer">
+      <span class="quote-author" id="quote-author"></span>
+      <button class="quote-action" id="btn-call-hare" type="button">Позвать зайца</button>
+    </div>
+  </aside>
+
+  <div class="time-dock" role="group" aria-label="Время суток">
+    <div class="time-labels">
+      <button class="time-preset active" type="button" data-time="0">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        День
+      </button>
+      <button class="time-preset" type="button" data-time="0.55">
+        <svg viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V2M4.22 10.22l1.42 1.42M1 18h2M21 18h2M18.36 11.64l1.42-1.42M23 22H1"/></svg>
+        Закат
+      </button>
+      <button class="time-preset" type="button" data-time="1">
+        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        Сумерки
+      </button>
+    </div>
+    <div class="slider-wrap">
+      <input id="time-slider" type="range" min="0" max="1" step="0.001" value="0" aria-label="Слайдер времени суток: день, закат, сумерки" />
+    </div>
+  </div>
+
+  <!-- Three.js r147 UMD (работает напрямую через file:// без локального сервера и сборки) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    function loadScript(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    function ensureThree() {
+      var p = Promise.resolve();
+      if (!window.THREE) {
+        p = p.then(function () {
+          return loadScript('https://unpkg.com/three@0.147.0/build/three.min.js');
+        });
+      }
+      return p.then(function () {
+        if (!window.THREE || !window.THREE.OrbitControls) {
+          return loadScript('https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js');
+        }
+      });
+    }
+
+    ensureThree().then(function () {
+      try {
+        initMeadow();
+      } catch (err) {
+        console.error(err);
+        var msg = document.getElementById('loader-msg');
+        if (msg) msg.textContent = 'Не удалось запустить WebGL-сцену: ' + (err && err.message ? err.message : err);
+      }
+    }).catch(function () {
+      var msg = document.getElementById('loader-msg');
+      if (msg) msg.textContent = 'Не удалось загрузить Three.js из CDN. Проверьте подключение к интернету и обновите страницу.';
+    });
+
+    function initMeadow() {
+      var THREE = window.THREE;
+      if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+
+      // ---------- Цитаты ----------
+      var QUOTES = {
+        meadow: {
+          label: 'Зелёная поляна',
+          items: [
+            { text: 'Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее.', author: 'Иден Филлпоттс' },
+            { text: 'В каждой прогулке на природе человек получает гораздо больше, чем ищет.', author: 'Джон Мьюр' },
+            { text: 'Поэзия земли не умирает никогда.', author: 'Джон Китс' }
+          ]
+        },
+        tree: {
+          label: 'Старый дуб',
+          items: [
+            { text: 'Не то, что мните вы, природа: не слепок, не бездушный лик — в ней есть душа, в ней есть свобода, в ней есть любовь, в ней есть язык.', author: 'Фёдор Тютчев' },
+            { text: 'Тот, кто сажает дерево, любит не только себя, но и других.', author: 'Томас Фуллер' },
+            { text: 'Вглядись в природу — и ты поймёшь всё намного лучше.', author: 'Альберт Эйнштейн' }
+          ]
+        },
+        stump: {
+          label: 'Моховой пень',
+          items: [
+            { text: 'Каждое годичное кольцо хранит память о тёплом лете, терпеливой зиме и дождях, что помогли вырасти.', author: '' },
+            { text: 'Иногда лучший способ двигаться дальше — присесть в тишине и послушать, как дышит лес.', author: '' },
+            { text: 'В природе нет ничего лишнего: даже старый пень становится домом для мха, грибов и новых ростков.', author: '' }
+          ]
+        },
+        rock: {
+          label: 'Луговые камни',
+          items: [
+            { text: 'Умей увидеть целый мир в одной песчинке и небо — в чашечке цветка.', author: 'Уильям Блейк' },
+            { text: 'Даже самый твёрдый камень со временем согревается солнцем и укрывается мягким мхом.', author: '' },
+            { text: 'Спокойствие — это сила, которой не нужно никуда спешить.', author: '' }
+          ]
+        },
+        bush: {
+          label: 'Лесной куст',
+          items: [
+            { text: 'Во всех творениях природы живёт нечто чудесное.', author: 'Аристотель' },
+            { text: 'В густой листве всегда найдётся тихий уголок, где ветер превращается в шёпот.', author: '' }
+          ]
+        },
+        shelter: {
+          label: 'Укромный куст',
+          items: [
+            { text: 'Каждому нужно своё тихое убежище, куда можно заглянуть, чтобы снова почувствовать себя в безопасности.', author: '' },
+            { text: 'Между мягких ветвей и спелых ягод прячутся самые добрые лесные секреты.', author: '' }
+          ]
+        },
+        shelterHiding: {
+          label: 'Укромный куст',
+          items: [
+            { text: 'Ш-ш-ш… В листве дрожат два длинных уха. Ещё мгновение тишины — и любопытство победит робость.', author: '' },
+            { text: 'Терпение и доброта открывают любые укрытия куда быстрее, чем громкий шаг.', author: '' }
+          ]
+        },
+        daisy: {
+          label: 'Ромашки',
+          items: [
+            { text: 'Чтобы жить, нужно солнце, свобода и маленький цветок.', author: 'Ханс Кристиан Андерсен' },
+            { text: 'Простота — это самое светлое украшение: ромашка не спорит с солнцем, а просто отражает его.', author: '' },
+            { text: 'Счастье часто растёт прямо под ногами — среди обычной травы и белых лепестков.', author: '' }
+          ]
+        },
+        tulip: {
+          label: 'Тюльпаны',
+          items: [
+            { text: 'Земля смеётся цветами.', author: 'Ральф Уолдо Эмерсон' },
+            { text: 'Каждый бутон раскрывается в свой час, когда наберёт достаточно света и тепла.', author: '' },
+            { text: 'Красота не требует повода — ей достаточно одного ясного утра.', author: '' }
+          ]
+        },
+        butterfly: {
+          label: 'Бабочка',
+          items: [
+            { text: 'Счастье подобно бабочке: когда гонишься за ним, оно ускользает, но стоит замереть — и оно тихо сядет рядом.', author: 'Натаниэль Готорн' },
+            { text: 'Мы так любим красоту бабочки, но редко вспоминаем, через какие перемены она прошла, чтобы взлететь.', author: 'Майя Энджелоу' },
+            { text: 'Лёгкость — это умение доверять тёплому ветру.', author: '' }
+          ]
+        },
+        sun: {
+          label: 'Солнце',
+          items: [
+            { text: 'Повернись лицом к солнцу — и все тени останутся позади тебя.', author: '' },
+            { text: 'Даже уходя за горизонт, солнце дарит миру свои самые нежные краски.', author: '' }
+          ]
+        },
+        moon: {
+          label: 'Вечерний месяц',
+          items: [
+            { text: 'Когда угасает день, в сумерках просыпаются звёзды, светлячки и самые тихие мечты.', author: '' },
+            { text: 'Сумерки не прячут мир — они просто убавляют свет, чтобы мы услышали главное.', author: '' }
+          ]
+        },
+        cloud: {
+          label: 'Облака',
+          items: [
+            { text: 'Облака плывут без карты и спешки — и всё равно всегда оказываются там, где красиво.', author: '' },
+            { text: 'Взгляни на небо: оно никогда не повторяет один и тот же рисунок дважды.', author: '' }
+          ]
+        },
+        hareBig: {
+          label: 'Большой заяц',
+          items: [
+            { text: 'Зорко одно лишь сердце. Самого главного глазами не увидишь.', author: 'Антуан де Сент-Экзюпери' },
+            { text: 'Природа никуда не спешит, и всё же всё успевает свершиться.', author: 'Лао-цзы' },
+            { text: 'Настоящее спокойствие — когда рядом есть те, кого можно тихо оберегать.', author: '' }
+          ]
+        },
+        hareShy: {
+          label: 'Робкий заяц',
+          items: [
+            { text: 'Ой! Иногда даже маленькому сердцу нужно на минутку спрятаться в кустах, чтобы потом смелее вернуться на солнце.', author: '' },
+            { text: 'Осторожность — не слабость: кто умеет прислушиваться к шороху травы, тот замечает и чудеса.', author: '' },
+            { text: 'Смелость начинается там, где после испуга ты снова выглядываешь навстречу миру.', author: '' }
+          ]
+        },
+        hareBaby: {
+          label: 'Маленький зайчонок',
+          items: [
+            { text: 'Все взрослые сначала были детьми, только мало кто из них об этом помнит.', author: 'Антуан де Сент-Экзюпери' },
+            { text: 'Для того, кто только открывает мир, даже один прыжок через ромашку — целое путешествие.', author: '' },
+            { text: 'Радость всегда помещается в самом маленьком мгновении — стоит лишь пошевелить носом и вдохнуть лето.', author: '' }
+          ]
+        }
+      };
+      var quoteIndices = {};
+
+      // ---------- Утилиты и детерминированный шум ----------
+      var seed = 42197;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      function randRange(a, b) { return a + (b - a) * rand(); }
+      function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function smoothstep(e0, e1, x) {
+        var t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+      function lerpAngle(a, b, t) {
+        var d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        return a + d * t;
+      }
+      function hash2(ix, iz) {
+        var n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+        return n - Math.floor(n);
+      }
+      function noise2(x, z) {
+        var ix = Math.floor(x), iz = Math.floor(z);
+        var fx = x - ix, fz = z - iz;
+        var ux = fx * fx * (3 - 2 * fx);
+        var uz = fz * fz * (3 - 2 * fz);
+        var a = hash2(ix, iz), b = hash2(ix + 1, iz);
+        var c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+        return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+      }
+      function fbm2(x, z) {
+        return noise2(x, z) * 0.58 + noise2(x * 2.07 + 11.3, z * 2.07 - 7.1) * 0.28 + noise2(x * 4.3 - 3.7, z * 4.3 + 5.9) * 0.14;
+      }
+      function noise3(x, y, z) {
+        return (Math.sin(x * 2.3 + y * 1.7 + z * 1.9) * 0.5 +
+                Math.sin(x * 4.7 - y * 3.9 + z * 3.1 + 1.4) * 0.3 +
+                Math.cos(x * 8.1 + y * 6.3 - z * 7.5 + 2.7) * 0.2);
+      }
+
+      // Единая функция высоты поляны
+      function getGroundY(x, z) {
+        var r = Math.hypot(x, z);
+        // Мягкие волны в центре поляны
+        var gentle = (fbm2(x * 0.085 + 3.1, z * 0.085 - 1.7) - 0.5) * 0.55;
+        var flatCenter = smoothstep(2.0, 9.5, r);
+        var y = gentle * (0.32 + 0.68 * flatCenter);
+        // Небольшой пригорок под старым дубом
+        var dt = Math.hypot(x + 4.8, z + 3.4);
+        y += 0.34 * Math.exp(-(dt * dt) / 14.0);
+        // Холмы по краям и живописная даль
+        var hillMask = smoothstep(10.5, 36.0, r);
+        var farMask = smoothstep(28.0, 76.0, r);
+        var ang = Math.atan2(x, -z); // 0 = -Z (вдаль)
+        // Понижаем долину в стороне заката, чтобы солнце красиво садилось между холмами
+        var valley = 1.0 - 0.62 * Math.exp(-Math.pow((ang - 0.08) / 0.42, 2.0));
+        // И не поднимаем слишком высоко прямо за спиной стартовой камеры
+        var camDip = 1.0 - 0.55 * Math.exp(-Math.pow((Math.abs(ang) - Math.PI) / 0.55, 2.0));
+        var hills = (fbm2(x * 0.032 - 4.2, z * 0.032 + 8.6) * 5.2 + 0.6) * hillMask * valley * camDip;
+        var farHills = (fbm2(x * 0.018 + 9.4, z * 0.018 - 2.3) * 8.5 + 1.8) * farMask * (0.48 + 0.52 * valley);
+        return y + hills + farHills;
+      }
+
+      // ---------- Процедурный звук природы (Web Audio API) ----------
+      var audio = {
+        ctx: null, enabled: false, master: null,
+        windGain: null, windFilter: null,
+        birdTimer: 1.8, cricketTimer: 0.9,
+        toggle: function () {
+          if (!this.ctx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.0001;
+            this.master.connect(this.ctx.destination);
+            // Мягкий шум ветра (розовый/коричневый оттенок)
+            var len = this.ctx.sampleRate * 3;
+            var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            var data = buf.getChannelData(0);
+            var last = 0;
+            for (var i = 0; i < len; i++) {
+              var w = Math.random() * 2 - 1;
+              last = (last + 0.035 * w) / 1.035;
+              data[i] = last * 3.2;
+            }
+            var src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            this.windFilter = this.ctx.createBiquadFilter();
+            this.windFilter.type = 'bandpass';
+            this.windFilter.frequency.value = 340;
+            this.windFilter.Q.value = 0.85;
+            this.windGain = this.ctx.createGain();
+            this.windGain.gain.value = 0.22;
+            src.connect(this.windFilter);
+            this.windFilter.connect(this.windGain);
+            this.windGain.connect(this.master);
+            src.start();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          this.enabled = !this.enabled;
+          var now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setTargetAtTime(this.enabled ? 0.42 : 0.0001, now, 0.28);
+          return this.enabled;
+        },
+        update: function (dt, elapsed, tod) {
+          if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+          var now = this.ctx.currentTime;
+          var gust = 0.5 + 0.5 * Math.sin(elapsed * 0.42) * Math.cos(elapsed * 0.19);
+          this.windFilter.frequency.setTargetAtTime(240 + gust * 260, now, 0.2);
+          this.windGain.gain.setTargetAtTime(0.14 + gust * 0.18, now, 0.2);
+          // Дневные птицы
+          if (tod < 0.72) {
+            this.birdTimer -= dt;
+            if (this.birdTimer <= 0) {
+              this.birdTimer = 2.8 + Math.random() * 4.5;
+              this.playBird(1.0 - smoothstep(0.45, 0.72, tod));
+            }
+          }
+          // Вечерние сверчки
+          if (tod > 0.54) {
+            this.cricketTimer -= dt;
+            if (this.cricketTimer <= 0) {
+              this.cricketTimer = 0.85 + Math.random() * 1.1;
+              this.playCricket(smoothstep(0.54, 0.88, tod));
+            }
+          }
+        },
+        playBird: function (vol) {
+          var now = this.ctx.currentTime;
+          var notes = 2 + Math.floor(Math.random() * 2);
+          var base = 2100 + Math.random() * 900;
+          for (var i = 0; i < notes; i++) {
+            var t0 = now + i * (0.14 + Math.random() * 0.06);
+            var osc = this.ctx.createOscillator();
+            var g = this.ctx.createGain();
+            osc.type = 'sine';
+            var f1 = base * (0.94 + Math.random() * 0.18);
+            osc.frequency.setValueAtTime(f1, t0);
+            osc.frequency.exponentialRampToValueAtTime(f1 * (1.18 + Math.random() * 0.14), t0 + 0.06);
+            osc.frequency.exponentialRampToValueAtTime(f1 * 0.92, t0 + 0.12);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.045 * vol, t0 + 0.025);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+            osc.connect(g); g.connect(this.master);
+            osc.start(t0); osc.stop(t0 + 0.14);
+          }
+        },
+        playCricket: function (vol) {
+          var now = this.ctx.currentTime;
+          var f = 3900 + Math.random() * 350;
+          for (var i = 0; i < 4; i++) {
+            var t0 = now + i * 0.048;
+            var osc = this.ctx.createOscillator();
+            var g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, t0);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.022 * vol, t0 + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.036);
+            osc.connect(g); g.connect(this.master);
+            osc.start(t0); osc.stop(t0 + 0.04);
+          }
+        },
+        playRustle: function (strength) {
+          if (!this.enabled || !this.ctx) return;
+          var now = this.ctx.currentTime;
+          var dur = 0.36;
+          var len = Math.floor(this.ctx.sampleRate * dur);
+          var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+          var src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          var flt = this.ctx.createBiquadFilter();
+          flt.type = 'bandpass';
+          flt.frequency.value = 1450;
+          flt.Q.value = 0.9;
+          var g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.16 * (strength || 1), now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(flt); flt.connect(g); g.connect(this.master);
+          src.start(now);
+        },
+        playChime: function (pitchMul) {
+          if (!this.enabled || !this.ctx) return;
+          var now = this.ctx.currentTime;
+          var freqs = [523.25, 659.25];
+          for (var i = 0; i < freqs.length; i++) {
+            var osc = this.ctx.createOscillator();
+            var g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freqs[i] * (pitchMul || 1), now + i * 0.055);
+            g.gain.setValueAtTime(0.0001, now + i * 0.055);
+            g.gain.linearRampToValueAtTime(0.032, now + i * 0.055 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.65);
+            osc.connect(g); g.connect(this.master);
+            osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.7);
+          }
+        }
+      };
+
+      // ---------- Сцена, камера, рендерер ----------
+      var wrap = document.getElementById('scene-wrap');
+      var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      wrap.appendChild(renderer.domElement);
+
+      var scene = new THREE.Scene();
+      var fog = new THREE.FogExp2(0xcfe8f2, 0.0085);
+      scene.fog = fog;
+
+      var DEFAULT_CAM_POS = new THREE.Vector3(0.25, 2.75, 13.0);
+      var DEFAULT_CAM_TARGET = new THREE.Vector3(0.0, 2.35, -0.8);
+
+      var camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.15, 340);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      var controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.055;
+      controls.enablePan = true;
+      controls.panSpeed = 0.55;
+      controls.rotateSpeed = 0.65;
+      controls.minDistance = 4.2;
+      controls.maxDistance = 26.0;
+      controls.minPolarAngle = 0.22;
+      controls.maxPolarAngle = Math.PI * 0.56;
+      controls.update();
+
+      // Реестр интерактивных объектов и препятствий
+      var pickables = [];
+      var obstacles = [];
+      var grassExclusions = [];
+      var invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
+
+      function registerPickable(root, info) {
+        root.traverse(function (child) {
+          if (child.isMesh) {
+            child.userData.pick = info;
+            pickables.push(child);
+          }
+        });
+      }
+      function addHitSphere(parent, radius, offset, info) {
+        var m = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 8), invisibleMat);
+        if (offset) m.position.copy(offset);
+        m.userData.pick = info;
+        parent.add(m);
+        pickables.push(m);
+        return m;
+      }
+
+      // Ключевые координаты композиции
+      var TREE_POS = { x: -4.8, z: -3.4 };
+      var STUMP_POS = { x: 3.15, z: -1.15 };
+      var SHELTER_POS = { x: 6.1, z: -2.9 }; // Укромный куст, куда убегает робкий заяц
+      var BUSH_SPECS = [
+        { x: SHELTER_POS.x, z: SHELTER_POS.z, s: 1.38, shelter: true, berries: true },
+        { x: -6.9, z: -0.6, s: 1.05, berries: false },
+        { x: -2.1, z: -6.6, s: 1.18, berries: true },
+        { x: 2.3, z: -6.8, s: 0.96, berries: false },
+        { x: 7.4, z: 1.2, s: 0.92, berries: false },
+        { x: -5.8, z: 3.8, s: 0.82, berries: true }
+      ];
+      var ROCK_CLUSTERS = [
+        { x: -2.85, z: -1.45, s: 1.05 },
+        { x: 4.55, z: 1.75, s: 0.92 },
+        { x: -0.35, z: -5.3, s: 0.82 },
+        { x: -4.0, z: 2.55, s: 0.68 }
+      ];
+
+      // ---------- Освещение ----------
+      var hemiLight = new THREE.HemisphereLight(0xbbe2ff, 0x5c7c3e, 0.85);
+      scene.add(hemiLight);
+
+      var sunLight = new THREE.DirectionalLight(0xfff1d2, 1.55);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 90;
+      var sh = 15.5;
+      sunLight.shadow.camera.left = -sh;
+      sunLight.shadow.camera.right = sh;
+      sunLight.shadow.camera.top = sh;
+      sunLight.shadow.camera.bottom = -sh;
+      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.normalBias = 0.032;
+      scene.add(sunLight);
+      scene.add(sunLight.target);
+      sunLight.target.position.set(0, 0.5, -0.5);
+
+      // Мягкий заполняющий свет со стороны зрителя (чтобы мордочки зайцев не уходили в чёрный силуэт)
+      var fillLight = new THREE.DirectionalLight(0xdceeff, 0.48);
+      fillLight.position.set(-8, 10, 16);
+      scene.add(fillLight);
+
+      // Тёплый/лунный контровой свет для объёма в сумерках и на закате
+      var moonLight = new THREE.DirectionalLight(0x8faeff, 0.0);
+      moonLight.position.set(16, 18, -18);
+      scene.add(moonLight);
+
+      // ---------- Процедурные текстуры ----------
+      function makeGlowTexture(inner, mid, outer) {
+        var c = document.createElement('canvas');
+        c.width = c.height = 256;
+        var g = c.getContext('2d');
+        var gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+        gr.addColorStop(0.0, inner);
+        gr.addColorStop(0.28, mid);
+        gr.addColorStop(0.65, outer);
+        gr.addColorStop(1.0, 'rgba(0,0,0,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 256, 256);
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeCrescentTexture() {
+        var c = document.createElement('canvas');
+        c.width = c.height = 256;
+        var g = c.getContext('2d');
+        g.clearRect(0, 0, 256, 256);
+        // Мягкий ореол
+        var halo = g.createRadialGradient(128, 128, 36, 128, 128, 124);
+        halo.addColorStop(0, 'rgba(220, 232, 255, 0.55)');
+        halo.addColorStop(0.45, 'rgba(170, 195, 255, 0.16)');
+        halo.addColorStop(1, 'rgba(140, 170, 255, 0)');
+        g.fillStyle = halo;
+        g.fillRect(0, 0, 256, 256);
+        // Диск месяца с вырезом на отдельном слое
+        var m = document.createElement('canvas');
+        m.width = m.height = 256;
+        var mg = m.getContext('2d');
+        var dg = mg.createRadialGradient(112, 118, 8, 128, 128, 56);
+        dg.addColorStop(0, '#fffdf2');
+        dg.addColorStop(0.8, '#f1ebcf');
+        dg.addColorStop(1, '#d7d5c2');
+        mg.fillStyle = dg;
+        mg.beginPath();
+        mg.arc(128, 128, 52, 0, Math.PI * 2);
+        mg.fill();
+        mg.globalCompositeOperation = 'destination-out';
+        mg.beginPath();
+        mg.arc(150, 114, 46, 0, Math.PI * 2);
+        mg.fill();
+        g.drawImage(m, 0, 0);
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeBarkTextures() {
+        var c = document.createElement('canvas');
+        var b = document.createElement('canvas');
+        c.width = b.width = 256;
+        c.height = b.height = 512;
+        var gc = c.getContext('2d');
+        var gb = b.getContext('2d');
+        gc.fillStyle = '#684c37';
+        gc.fillRect(0, 0, 256, 512);
+        gb.fillStyle = '#808080';
+        gb.fillRect(0, 0, 256, 512);
+        for (var i = 0; i < 160; i++) {
+          var x = (i * 19.7 + Math.sin(i * 3.1) * 18) % 256;
+          if (x < 0) x += 256;
+          var w = 3 + (i % 7) * 1.6;
+          var dark = i % 2 === 0;
+          gc.strokeStyle = dark ? 'rgba(54, 36, 23, 0.42)' : 'rgba(132, 100, 72, 0.34)';
+          gb.strokeStyle = dark ? 'rgba(25, 25, 25, 0.48)' : 'rgba(225, 225, 225, 0.38)';
+          gc.lineWidth = gb.lineWidth = w;
+          gc.beginPath(); gb.beginPath();
+          for (var y = 0; y <= 512; y += 32) {
+            var ox = Math.sin((y / 512) * Math.PI * 2 * (1 + (i % 2)) + i) * 6;
+            if (y === 0) { gc.moveTo(x + ox, y); gb.moveTo(x + ox, y); }
+            else { gc.lineTo(x + ox, y); gb.lineTo(x + ox, y); }
+          }
+          gc.stroke(); gb.stroke();
+        }
+        var map = new THREE.CanvasTexture(c);
+        var bump = new THREE.CanvasTexture(b);
+        map.encoding = THREE.sRGBEncoding;
+        map.wrapS = map.wrapT = bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(2, 2);
+        bump.repeat.set(2, 2);
+        return { map: map, bump: bump };
+      }
+
+      function makeWoodRingsTexture() {
+        var c = document.createElement('canvas');
+        c.width = c.height = 256;
+        var g = c.getContext('2d');
+        var gr = g.createRadialGradient(128, 128, 6, 128, 128, 126);
+        gr.addColorStop(0.0, '#b98856');
+        gr.addColorStop(0.55, '#d4a772');
+        gr.addColorStop(0.86, '#e0bc8a');
+        gr.addColorStop(0.92, '#7b583d');
+        gr.addColorStop(1.0, '#5a3e29');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 256, 256);
+        for (var r = 8; r < 112; r += 5.5) {
+          g.strokeStyle = (Math.floor(r) % 2 === 0) ? 'rgba(130, 88, 48, 0.36)' : 'rgba(156, 110, 64, 0.22)';
+          g.lineWidth = 1.4 + (r % 3) * 0.4;
+          g.beginPath();
+          for (var a = 0; a <= Math.PI * 2 + 0.1; a += 0.15) {
+            var wob = Math.sin(a * 3 + r * 0.12) * 2.2 + Math.cos(a * 5 - r * 0.08) * 1.1;
+            var px = 126 + Math.cos(a) * (r + wob);
+            var py = 130 + Math.sin(a) * (r + wob);
+            if (a === 0) g.moveTo(px, py); else g.lineTo(px, py);
+          }
+          g.stroke();
+        }
+        // Тонкие радиальные трещинки
+        g.strokeStyle = 'rgba(92, 60, 34, 0.32)';
+        g.lineWidth = 1.4;
+        [0.4, 2.2, 4.1, 5.4].forEach(function (ang, idx) {
+          g.beginPath();
+          g.moveTo(126 + Math.cos(ang) * 14, 130 + Math.sin(ang) * 14);
+          g.lineTo(126 + Math.cos(ang + 0.04) * (68 + idx * 10), 130 + Math.sin(ang + 0.04) * (68 + idx * 10));
+          g.stroke();
+        });
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeGroundTexture() {
+        var c = document.createElement('canvas');
+        c.width = c.height = 256;
+        var g = c.getContext('2d');
+        g.fillStyle = '#d8e0cf';
+        g.fillRect(0, 0, 256, 256);
+        for (var i = 0; i < 650; i++) {
+          var x = rand() * 256, y = rand() * 256;
+          var r = 4 + rand() * 16;
+          var v = 195 + Math.floor(rand() * 55);
+          g.fillStyle = 'rgba(' + (v - 6) + ',' + v + ',' + (v - 18) + ',0.16)';
+          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        }
+        for (var j = 0; j < 900; j++) {
+          var bx = rand() * 256, by = rand() * 256;
+          g.strokeStyle = j % 2 ? 'rgba(255,255,235,0.14)' : 'rgba(95,120,75,0.16)';
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.moveTo(bx, by);
+          g.lineTo(bx + (rand() - 0.5) * 6, by - 4 - rand() * 5);
+          g.stroke();
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(22, 22);
+        return tex;
+      }
+
+      function makeFurBumpTexture() {
+        var c = document.createElement('canvas');
+        c.width = c.height = 128;
+        var g = c.getContext('2d');
+        g.fillStyle = '#808080';
+        g.fillRect(0, 0, 128, 128);
+        for (var i = 0; i < 900; i++) {
+          var x = rand() * 128, y = rand() * 128;
+          var v = i % 2 ? 175 : 85;
+          g.strokeStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.25)';
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x + (rand() - 0.5) * 3, y + 4 + rand() * 4);
+          g.stroke();
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 3);
+        return tex;
+      }
+
+      function makeButterflyWingTexture(pal) {
+        var c = document.createElement('canvas');
+        c.width = c.height = 128;
+        var g = c.getContext('2d');
+        var gr = g.createLinearGradient(0, 64, 128, 20);
+        gr.addColorStop(0.0, pal.inner);
+        gr.addColorStop(0.62, pal.mid);
+        gr.addColorStop(1.0, pal.edge);
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 128, 128);
+        // Тёмная кайма и прожилки
+        g.strokeStyle = pal.edge;
+        g.lineWidth = 12;
+        g.strokeRect(4, 4, 120, 120);
+        g.lineWidth = 2.2;
+        for (var i = 0; i < 6; i++) {
+          g.beginPath();
+          g.moveTo(6, 68);
+          g.quadraticCurveTo(55, 22 + i * 18, 120, 10 + i * 21);
+          g.stroke();
+        }
+        // Светлые пятнышки у края
+        g.fillStyle = pal.spot;
+        [[104, 24, 5.5], [110, 44, 4.5], [108, 66, 4], [96, 92, 5], [76, 106, 4], [74, 34, 6.5]].forEach(function (s) {
+          g.beginPath(); g.arc(s[0], s[1], s[2], 0, Math.PI * 2); g.fill();
+        });
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      var glowWhiteTex = makeGlowTexture('rgba(255,252,235,1)', 'rgba(255,232,175,0.52)', 'rgba(255,190,115,0.12)');
+      var glowSoftTex = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,248,200,0.45)', 'rgba(255,220,120,0.08)');
+      var barkTex = makeBarkTextures();
+      var ringsTex = makeWoodRingsTexture();
+      var groundTex = makeGroundTexture();
+      var furBumpTex = makeFurBumpTexture();
+
+      // ---------- Небо, солнце, месяц, звёзды, облака ----------
+      var skyUniforms = {
+        uTopColor: { value: new THREE.Color(0x3a84d6) },
+        uMidColor: { value: new THREE.Color(0x88c7f0) },
+        uHorizonColor: { value: new THREE.Color(0xe3f3f8) },
+        uGroundColor: { value: new THREE.Color(0x6b8f55) },
+        uSunDir: { value: new THREE.Vector3(0.3, 0.35, -0.88).normalize() },
+        uSunGlowColor: { value: new THREE.Color(0xfff0c4) },
+        uSunGlowStrength: { value: 0.7 },
+        uSunsetBand: { value: 0.0 }
+      };
+      var skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: skyUniforms,
+        vertexShader: [
+          'varying vec3 vWorldDir;',
+          'void main() {',
+          '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+          '  vWorldDir = normalize(wp.xyz);',
+          '  gl_Position = projectionMatrix * viewMatrix * wp;',
+          '}'
+        ].join('\n'),
+        fragmentShader: [
+          'uniform vec3 uTopColor;',
+          'uniform vec3 uMidColor;',
+          'uniform vec3 uHorizonColor;',
+          'uniform vec3 uGroundColor;',
+          'uniform vec3 uSunDir;',
+          'uniform vec3 uSunGlowColor;',
+          'uniform float uSunGlowStrength;',
+          'uniform float uSunsetBand;',
+          'varying vec3 vWorldDir;',
+          'void main() {',
+          '  vec3 d = normalize(vWorldDir);',
+          '  float h = d.y;',
+          '  vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.24, max(h, 0.0)));',
+          '  col = mix(col, uTopColor, smoothstep(0.18, 0.72, max(h, 0.0)));',
+          '  col = mix(uGroundColor, col, smoothstep(-0.12, 0.02, h));',
+          '  float sunAmt = max(dot(d, normalize(uSunDir)), 0.0001);',
+          '  float horizonMask = exp(-abs(h - 0.02) * 7.5);',
+          '  col += uSunGlowColor * pow(sunAmt, 4.0) * 0.32 * uSunGlowStrength;',
+          '  col += uSunGlowColor * pow(sunAmt, 26.0) * 0.65 * uSunGlowStrength;',
+          '  col += uSunGlowColor * horizonMask * pow(sunAmt, 1.6) * 0.55 * uSunsetBand;',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '  #include <tonemapping_fragment>',
+          '  #include <encodings_fragment>',
+          '}'
+        ].join('\n')
+      });
+      var skyDome = new THREE.Mesh(new THREE.SphereGeometry(220, 36, 24), skyMat);
+      scene.add(skyDome);
+
+      // Солнце
+      var sunGroup = new THREE.Group();
+      var sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, fog: false, toneMapped: false });
+      var sunDisc = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 20), sunDiscMat);
+      sunGroup.add(sunDisc);
+      var sunHaloMat = new THREE.SpriteMaterial({
+        map: glowWhiteTex, color: 0xffe4a0, transparent: true, opacity: 0.9,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      var sunHalo = new THREE.Sprite(sunHaloMat);
+      sunHalo.scale.set(42, 42, 1);
+      sunGroup.add(sunHalo);
+      addHitSphere(sunGroup, 10.5, null, { key: 'sun', label: 'Солнце' });
+      scene.add(sunGroup);
+
+      // Вечерний месяц
+      var moonGroup = new THREE.Group();
+      var moonMat = new THREE.SpriteMaterial({
+        map: makeCrescentTexture(), color: 0xffffff, transparent: true, opacity: 0,
+        depthWrite: false, fog: false
+      });
+      var moonSprite = new THREE.Sprite(moonMat);
+      moonSprite.scale.set(22, 22, 1);
+      moonGroup.add(moonSprite);
+      var moonHit = addHitSphere(moonGroup, 9.0, null, { key: 'moon', label: 'Вечерний месяц' });
+      moonGroup.visible = false;
+      scene.add(moonGroup);
+
+      // Звёзды (проявляются на закате и в сумерках)
+      var starCount = 420;
+      var starPos = new Float32Array(starCount * 3);
+      var starPhase = new Float32Array(starCount);
+      var starSize = new Float32Array(starCount);
+      for (var si = 0; si < starCount; si++) {
+        var theta = rand() * Math.PI * 2;
+        var phi = Math.acos(randRange(0.08, 0.99));
+        var sr = 185;
+        starPos[si * 3] = sr * Math.sin(phi) * Math.cos(theta);
+        starPos[si * 3 + 1] = sr * Math.cos(phi);
+        starPos[si * 3 + 2] = sr * Math.sin(phi) * Math.sin(theta);
+        starPhase[si] = rand() * Math.PI * 2;
+        starSize[si] = randRange(1.4, 3.8);
+      }
+      var starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1));
+      starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+      var starUniforms = {
+        uTime: { value: 0 },
+        uOpacity: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+      };
+      var starMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: starUniforms,
+        vertexShader: [
+          'attribute float aPhase;',
+          'attribute float aSize;',
+          'uniform float uTime;',
+          'uniform float uPixelRatio;',
+          'varying float vTwinkle;',
+          'void main() {',
+          '  vTwinkle = 0.55 + 0.45 * sin(uTime * 1.9 + aPhase);',
+          '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+          '  gl_PointSize = aSize * uPixelRatio * (0.85 + 0.25 * vTwinkle);',
+          '  gl_Position = projectionMatrix * mv;',
+          '}'
+        ].join('\n'),
+        fragmentShader: [
+          'uniform float uOpacity;',
+          'varying float vTwinkle;',
+          'void main() {',
+          '  float d = length(gl_PointCoord - vec2(0.5));',
+          '  float a = smoothstep(0.5, 0.08, d) * vTwinkle * uOpacity;',
+          '  if (a < 0.01) discard;',
+          '  gl_FragColor = vec4(0.92, 0.95, 1.0, a);',
+          '}'
+        ].join('\n')
+      });
+      var stars = new THREE.Points(starGeo, starMat);
+      scene.add(stars);
+
+      // Пушистые облака
+      var cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xdbeaf8,
+        emissiveIntensity: 0.35,
+        roughness: 0.96,
+        metalness: 0.0,
+        fog: false
+      });
+      var cloudPuffGeo = new THREE.IcosahedronGeometry(1, 2);
+      var clouds = [];
+      var cloudConfigs = [
+        { x: -34, y: 20, z: -62, s: 1.35, sp: 0.52 },
+        { x: -4,  y: 23, z: -72, s: 1.55, sp: 0.42 },
+        { x: 28,  y: 18, z: -64, s: 1.25, sp: 0.60 },
+        { x: 56,  y: 25, z: -78, s: 1.65, sp: 0.38 },
+        { x: -62, y: 24, z: -48, s: 1.40, sp: 0.48 },
+        { x: 14,  y: 29, z: -92, s: 1.85, sp: 0.34 },
+        { x: -24, y: 27, z: 42,  s: 1.30, sp: 0.46 },
+        { x: 42,  y: 25, z: 36,  s: 1.20, sp: 0.54 }
+      ];
+      cloudConfigs.forEach(function (cfg, idx) {
+        var g = new THREE.Group();
+        var puffs = [
+          [0, 0.35, 0, 2.7, 1.55, 1.9],
+          [-2.3, -0.05, 0.2, 2.0, 1.18, 1.55],
+          [2.4, 0.0, -0.1, 2.15, 1.25, 1.6],
+          [-1.0, 0.95, -0.15, 1.85, 1.25, 1.45],
+          [1.15, 0.75, 0.25, 1.7, 1.15, 1.4],
+          [-3.8, -0.35, -0.1, 1.25, 0.8, 1.1],
+          [3.9, -0.3, 0.15, 1.3, 0.82, 1.1]
+        ];
+        puffs.forEach(function (p) {
+          var pm = new THREE.Mesh(cloudPuffGeo, cloudMat);
+          pm.position.set(p[0], p[1], p[2]);
+          pm.scale.set(p[3], p[4], p[5]);
+          g.add(pm);
+        });
+        g.position.set(cfg.x, cfg.y, cfg.z);
+        g.scale.setScalar(cfg.s);
+        g.rotation.y = (idx % 3 - 1) * 0.18;
+        registerPickable(g, { key: 'cloud', label: 'Облака' });
+        scene.add(g);
+        clouds.push({ group: g, speed: cfg.sp, baseY: cfg.y, phase: idx * 1.3 });
+      });
+
+      // ---------- Рельеф поляны ----------
+      var terrainGeo = new THREE.PlaneGeometry(180, 180, 128, 128);
+      terrainGeo.rotateX(-Math.PI / 2);
+      var tPos = terrainGeo.attributes.position;
+      var tColors = new Float32Array(tPos.count * 3);
+      var cLush = new THREE.Color(0x63a644);
+      var cSun = new THREE.Color(0x88bf4e);
+      var cDeep = new THREE.Color(0x3f7836);
+      var cPath = new THREE.Color(0xb8a372);
+      var cHill = new THREE.Color(0x528848);
+      var cTmp = new THREE.Color();
+
+      for (var ti = 0; ti < tPos.count; ti++) {
+        var tx = tPos.getX(ti);
+        var tz = tPos.getZ(ti);
+        var ty = getGroundY(tx, tz);
+        tPos.setY(ti, ty);
+
+        var n = fbm2(tx * 0.14 + 2.0, tz * 0.14 - 4.0);
+        cTmp.copy(cLush).lerp(cSun, smoothstep(0.32, 0.72, n));
+        var dist = Math.hypot(tx, tz);
+        cTmp.lerp(cHill, smoothstep(14.0, 52.0, dist) * 0.65);
+
+        // Лёгкая тёплая тропинка, едва заметная среди травы
+        var pathX = Math.sin(tz * 0.24) * 1.8 + 0.6;
+        var pathD = Math.abs(tx - pathX);
+        var pathMask = (1.0 - smoothstep(0.35, 1.45, pathD)) * (1.0 - smoothstep(5.5, 11.5, dist)) * 0.34;
+        cTmp.lerp(cPath, pathMask);
+
+        // Мягкое затенение (AO) под дубом, пнём и кустами
+        var ao = 0;
+        var dTree = Math.hypot(tx - TREE_POS.x, tz - TREE_POS.z);
+        ao = Math.max(ao, (1.0 - smoothstep(0.7, 3.8, dTree)) * 0.58);
+        var dStump = Math.hypot(tx - STUMP_POS.x, tz - STUMP_POS.z);
+        ao = Math.max(ao, (1.0 - smoothstep(0.4, 1.4, dStump)) * 0.45);
+        for (var bi = 0; bi < BUSH_SPECS.length; bi++) {
+          var bs = BUSH_SPECS[bi];
+          var db = Math.hypot(tx - bs.x, tz - bs.z);
+          ao = Math.max(ao, (1.0 - smoothstep(0.5 * bs.s, 1.8 * bs.s, db)) * 0.5);
+        }
+        cTmp.lerp(cDeep, ao);
+
+        tColors[ti * 3] = cTmp.r;
+        tColors[ti * 3 + 1] = cTmp.g;
+        tColors[ti * 3 + 2] = cTmp.b;
+      }
+      terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+      terrainGeo.computeVertexNormals();
+
+      var terrainMat = new THREE.MeshStandardMaterial({
+        map: groundTex,
+        vertexColors: true,
+        roughness: 0.94,
+        metalness: 0.0
+      });
+      var terrain = new THREE.Mesh(terrainGeo, terrainMat);
+      terrain.receiveShadow = true;
+      terrain.userData.pick = { key: 'meadow', label: 'Зелёная поляна', isGround: true };
+      pickables.push(terrain);
+      scene.add(terrain);
+
+      // Дальние деревья на холмах для глубины пейзажа
+      (function buildDistantTrees() {
+        var trunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 2.2, 6);
+        trunkGeo.translate(0, 1.1, 0);
+        var crownGeo = new THREE.IcosahedronGeometry(1.75, 1);
+        crownGeo.scale(1.0, 1.18, 1.0);
+        crownGeo.translate(0, 3.1, 0);
+        var trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4635, roughness: 0.95 });
+        var crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+        var spots = [];
+        for (var i = 0; i < 64; i++) {
+          var ang = (i / 64) * Math.PI * 2 + randRange(-0.04, 0.04);
+          var r = randRange(25, 58);
+          var x = Math.sin(ang) * r;
+          var z = -Math.cos(ang) * r;
+          // Оставляем открытое окно для заката и не перекрываем стартовую камеру
+          var normAng = Math.atan2(x, -z);
+          if (Math.abs(normAng - 0.08) < 0.30) continue;
+          if (Math.abs(normAng) > Math.PI - 0.42 && r < 34) continue;
+          spots.push({ x: x, z: z, s: randRange(0.85, 1.95), rot: rand() * Math.PI * 2 });
+        }
+        var tInst = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
+        var cInst = new THREE.InstancedMesh(crownGeo, crownMat, spots.length);
+        var dummy = new THREE.Object3D();
+        var col = new THREE.Color();
+        var palette = [0x3d733d, 0x4b8242, 0x356439, 0x598d45, 0x437846];
+        spots.forEach(function (sp, idx) {
+          dummy.position.set(sp.x, getGroundY(sp.x, sp.z) - 0.25, sp.z);
+          dummy.rotation.set(0, sp.rot, 0);
+          dummy.scale.set(sp.s, sp.s * randRange(0.9, 1.25), sp.s);
+          dummy.updateMatrix();
+          tInst.setMatrixAt(idx, dummy.matrix);
+          cInst.setMatrixAt(idx, dummy.matrix);
+          col.setHex(palette[idx % palette.length]);
+          cInst.setColorAt(idx, col);
+        });
+        tInst.instanceMatrix.needsUpdate = true;
+        cInst.instanceMatrix.needsUpdate = true;
+        if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
+        scene.add(tInst, cInst);
+      })();
+
+      // ---------- Вспомогательные функции для геометрии ----------
+      function mergeGeos(list) {
+        var nonIdx = list.map(function (g) { return g.index ? g.toNonIndexed() : g; });
+        var total = 0;
+        for (var i = 0; i < nonIdx.length; i++) total += nonIdx[i].attributes.position.count;
+        var pos = new Float32Array(total * 3);
+        var norm = new Float32Array(total * 3);
+        var off = 0;
+        for (var j = 0; j < nonIdx.length; j++) {
+          var g = nonIdx[j];
+          if (!g.attributes.normal) g.computeVertexNormals();
+          pos.set(g.attributes.position.array, off * 3);
+          norm.set(g.attributes.normal.array, off * 3);
+          off += g.attributes.position.count;
+          if (g !== list[j]) g.dispose();
+        }
+        var out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+        return out;
+      }
+
+      function makeFoliagePuffGeo(radius, detail, seedOff, darkHex, midHex, lightHex, squashY) {
+        var geo = new THREE.IcosahedronGeometry(radius, detail);
+        var p = geo.attributes.position;
+        var cols = new Float32Array(p.count * 3);
+        var cDark = new THREE.Color(darkHex);
+        var cMid = new THREE.Color(midHex);
+        var cLight = new THREE.Color(lightHex);
+        var cc = new THREE.Color();
+        var v = new THREE.Vector3();
+        var sy = squashY || 0.84;
+        for (var i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i);
+          var dir = v.clone().normalize();
+          var n = noise3(dir.x * 1.45 + seedOff, dir.y * 1.45 - seedOff * 0.6, dir.z * 1.45 + seedOff * 0.4);
+          var disp = 1.0 + n * 0.16;
+          v.multiplyScalar(disp);
+          v.y *= sy;
+          if (v.y < -radius * 0.42 * sy) v.y = lerp(v.y, -radius * 0.42 * sy, 0.35);
+          p.setXYZ(i, v.x, v.y, v.z);
+
+          var h = clamp((dir.y + 0.75) / 1.65 + n * 0.12, 0, 1);
+          if (h < 0.5) cc.copy(cDark).lerp(cMid, h * 2.0);
+          else cc.copy(cMid).lerp(cLight, (h - 0.5) * 2.0);
+          cols[i * 3] = cc.r;
+          cols[i * 3 + 1] = cc.g;
+          cols[i * 3 + 2] = cc.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        // Смягчаем нормали к сферическим для живописного объёма листвы
+        var nm = geo.attributes.normal;
+        var nv = new THREE.Vector3();
+        for (var k = 0; k < p.count; k++) {
+          v.fromBufferAttribute(p, k).normalize();
+          nv.fromBufferAttribute(nm, k).lerp(v, 0.58).normalize();
+          nm.setXYZ(k, nv.x, nv.y, nv.z);
+        }
+        return geo;
+      }
+
+      var barkMat = new THREE.MeshStandardMaterial({
+        map: barkTex.map, bumpMap: barkTex.bump, bumpScale: 0.08,
+        roughness: 0.92, metalness: 0.0
+      });
+      var foliageMat = new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.84, metalness: 0.0
+      });
+
+      // Аналитические сферы-тени для шейдера травы (ровно 8)
+      var shadowSpheres = [];
+
+      // ---------- Старый дуб с пышной кроной ----------
+      var treeGroup = new THREE.Group();
+      var treeBaseY = getGroundY(TREE_POS.x, TREE_POS.z);
+      treeGroup.position.set(TREE_POS.x, treeBaseY - 0.08, TREE_POS.z);
+      scene.add(treeGroup);
+
+      // Ствол с изгибом и расширением к корням
+      var trunkGeo = new THREE.CylinderGeometry(0.42, 0.78, 3.85, 14, 10);
+      trunkGeo.translate(0, 1.92, 0);
+      (function sculptTrunk() {
+        var p = trunkGeo.attributes.position;
+        for (var i = 0; i < p.count; i++) {
+          var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          var t = clamp(y / 3.85, 0, 1);
+          var ang = Math.atan2(z, x);
+          var flare = Math.pow(1.0 - t, 2.8) * (0.28 + 0.16 * Math.sin(ang * 5.0 + 0.4));
+          var wobble = Math.sin(t * 7.0 + ang * 3.0) * 0.035;
+          var rScale = 1.0 + flare + wobble;
+          var bendX = Math.sin(t * Math.PI * 0.85) * 0.28;
+          var bendZ = Math.sin(t * Math.PI * 0.65) * 0.12;
+          p.setXYZ(i, x * rScale + bendX, y, z * rScale + bendZ);
+        }
+        trunkGeo.computeVertexNormals();
+      })();
+      var trunkMesh = new THREE.Mesh(trunkGeo, barkMat);
+      trunkMesh.castShadow = true;
+      trunkMesh.receiveShadow = true;
+      treeGroup.add(trunkMesh);
+
+      // Корни
+      for (var ri = 0; ri < 5; ri++) {
+        var ra = (ri / 5) * Math.PI * 2 + 0.35;
+        var curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(ra) * 0.42, 0.75, Math.sin(ra) * 0.42),
+          new THREE.Vector3(Math.cos(ra) * 0.92, 0.24, Math.sin(ra) * 0.92),
+          new THREE.Vector3(Math.cos(ra + 0.14) * 1.48, -0.14, Math.sin(ra + 0.14) * 1.48)
+        ]);
+        var rGeo = new THREE.TubeGeometry(curve, 8, 0.18, 7, false);
+        var rp = rGeo.attributes.position;
+        for (var rk = 0; rk < rp.count; rk++) {
+          var ry = rp.getY(rk);
+          if (ry < 0.1) rp.setY(rk, ry * 0.75);
+        }
+        rGeo.computeVertexNormals();
+        var rMesh = new THREE.Mesh(rGeo, barkMat);
+        rMesh.castShadow = true;
+        rMesh.receiveShadow = true;
+        treeGroup.add(rMesh);
+      }
+
+      // Уютное дупло
+      var hollow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.19, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x22150c, roughness: 1.0 })
+      );
+      hollow.scale.set(0.85, 1.25, 0.45);
+      hollow.position.set(0.32, 2.05, 0.50);
+      hollow.rotation.y = 0.45;
+      treeGroup.add(hollow);
+
+      // Ветви
+      var branchDefs = [
+        [[0.22, 2.85, 0.08], [1.15, 3.65, 0.45], [2.05, 4.25, 0.65], 0.21],
+        [[0.18, 3.0, 0.05], [-0.95, 3.75, 0.35], [-1.95, 4.3, 0.5], 0.22],
+        [[0.2, 3.1, 0.0], [0.55, 3.95, -0.95], [1.1, 4.5, -1.65], 0.19],
+        [[0.15, 3.05, 0.0], [-0.75, 3.9, -0.95], [-1.35, 4.45, -1.55], 0.18],
+        [[0.24, 3.25, 0.08], [0.3, 4.35, 0.2], [0.25, 5.1, 0.1], 0.20]
+      ];
+      branchDefs.forEach(function (bd) {
+        var bc = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(bd[0][0], bd[0][1], bd[0][2]),
+          new THREE.Vector3(bd[1][0], bd[1][1], bd[1][2]),
+          new THREE.Vector3(bd[2][0], bd[2][1], bd[2][2])
+        ]);
+        var bm = new THREE.Mesh(new THREE.TubeGeometry(bc, 8, bd[3], 7, false), barkMat);
+        bm.castShadow = true;
+        treeGroup.add(bm);
+      });
+
+      // Пышная многослойная крона
+      var canopyGroup = new THREE.Group();
+      canopyGroup.position.set(0.2, 4.35, 0.05);
+      treeGroup.add(canopyGroup);
+
+      var canopyPuffs = [
+        [0.0, 1.35, 0.0, 1.85, 0.82],
+        [-1.35, 0.85, 0.25, 1.55, 0.82],
+        [1.45, 0.78, 0.30, 1.62, 0.80],
+        [0.15, 0.82, 1.25, 1.48, 0.80],
+        [-0.25, 0.90, -1.25, 1.58, 0.84],
+        [-2.25, 0.12, 0.55, 1.32, 0.76],
+        [2.30, 0.08, 0.58, 1.36, 0.76],
+        [1.65, 0.18, -1.15, 1.35, 0.78],
+        [-1.65, 0.18, -1.10, 1.35, 0.78],
+        [-0.85, 0.05, 1.62, 1.22, 0.74],
+        [1.05, 0.02, 1.55, 1.24, 0.74],
+        [0.05, 0.10, -1.85, 1.25, 0.78],
+        [-0.82, 1.72, -0.35, 1.25, 0.80],
+        [0.92, 1.62, -0.25, 1.28, 0.80],
+        [0.05, 2.05, 0.20, 1.15, 0.78]
+      ];
+      canopyPuffs.forEach(function (cp, idx) {
+        var upper = cp[1] > 1.0;
+        var g = makeFoliagePuffGeo(
+          cp[3], 2, idx * 2.31 + 1.1,
+          upper ? 0x336e2f : 0x245526,
+          upper ? 0x529b3e : 0x3f8434,
+          upper ? 0x8fd054 : 0x72b644,
+          cp[4]
+        );
+        var m = new THREE.Mesh(g, foliageMat);
+        m.position.set(cp[0], cp[1], cp[2]);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        canopyGroup.add(m);
+      });
+
+      // Ажурные пучки листьев по внешнему краю кроны
+      (function addCanopyLeafTufts() {
+        var leafGeos = [];
+        var baseLeaf = new THREE.ConeGeometry(0.18, 0.42, 4);
+        baseLeaf.scale(1.0, 1.0, 0.28);
+        var mat4 = new THREE.Matrix4();
+        var q = new THREE.Quaternion();
+        var e = new THREE.Euler();
+        var s = new THREE.Vector3();
+        for (var i = 0; i < 48; i++) {
+          var cp = canopyPuffs[i % canopyPuffs.length];
+          var a = rand() * Math.PI * 2;
+          var el = randRange(-0.25, 0.85);
+          var rr = cp[3] * 0.94;
+          var lx = cp[0] + Math.cos(a) * Math.cos(el) * rr;
+          var ly = cp[1] + Math.sin(el) * rr * cp[4];
+          var lz = cp[2] + Math.sin(a) * Math.cos(el) * rr;
+          var lg = baseLeaf.clone();
+          e.set(randRange(-0.9, 0.9), a, randRange(-0.9, 0.9));
+          q.setFromEuler(e);
+          var sc = randRange(0.75, 1.35);
+          s.set(sc, sc, sc);
+          mat4.compose(new THREE.Vector3(lx, ly, lz), q, s);
+          lg.applyMatrix4(mat4);
+          leafGeos.push(lg);
+        }
+        var merged = mergeGeos(leafGeos);
+        leafGeos.forEach(function (g) { g.dispose(); });
+        var tuftMesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: 0x6db342, roughness: 0.8 }));
+        canopyGroup.add(tuftMesh);
+      })();
+
+      var treeShake = 0;
+      registerPickable(treeGroup, { key: 'tree', label: 'Старый дуб' });
+      obstacles.push({ x: TREE_POS.x, z: TREE_POS.z, r: 1.35 });
+      grassExclusions.push({ x: TREE_POS.x, z: TREE_POS.z, r: 1.05 });
+      shadowSpheres.push(new THREE.Vector4(TREE_POS.x + 0.2, treeBaseY + 5.1, TREE_POS.z + 0.05, 3.25));
+      shadowSpheres.push(new THREE.Vector4(TREE_POS.x - 1.5, treeBaseY + 4.5, TREE_POS.z + 0.3, 2.0));
+      shadowSpheres.push(new THREE.Vector4(TREE_POS.x + 1.9, treeBaseY + 4.5, TREE_POS.z + 0.3, 2.0));
+
+      // ---------- Моховой пень с грибочками ----------
+      var stumpGroup = new THREE.Group();
+      var stumpY = getGroundY(STUMP_POS.x, STUMP_POS.z);
+      stumpGroup.position.set(STUMP_POS.x, stumpY - 0.05, STUMP_POS.z);
+      scene.add(stumpGroup);
+
+      var stGeo = new THREE.CylinderGeometry(0.56, 0.78, 0.86, 16, 5, true);
+      stGeo.translate(0, 0.43, 0);
+      (function () {
+        var p = stGeo.attributes.position;
+        for (var i = 0; i < p.count; i++) {
+          var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          var t = clamp(y / 0.86, 0, 1);
+          var a = Math.atan2(z, x);
+          var fl = 1.0 + Math.pow(1.0 - t, 2.2) * (0.18 + 0.16 * Math.sin(a * 4.0 + 0.8)) + Math.sin(a * 3.0) * 0.04;
+          p.setXYZ(i, x * fl, y + (t > 0.9 ? x * 0.06 : 0), z * fl);
+        }
+        stGeo.computeVertexNormals();
+      })();
+      var stBody = new THREE.Mesh(stGeo, barkMat);
+      stBody.castShadow = true;
+      stBody.receiveShadow = true;
+      stumpGroup.add(stBody);
+
+      var stTopGeo = new THREE.CircleGeometry(0.565, 20);
+      stTopGeo.rotateX(-Math.PI / 2);
+      (function () {
+        var p = stTopGeo.attributes.position;
+        for (var i = 0; i < p.count; i++) {
+          var x = p.getX(i), z = p.getZ(i);
+          var a = Math.atan2(z, x);
+          var fl = 1.0 + Math.sin(a * 3.0) * 0.04;
+          p.setXYZ(i, x * fl, 0.86 + x * 0.06, z * fl);
+        }
+        stTopGeo.computeVertexNormals();
+      })();
+      var stTop = new THREE.Mesh(stTopGeo, new THREE.MeshStandardMaterial({ map: ringsTex, roughness: 0.88 }));
+      stTop.receiveShadow = true;
+      stumpGroup.add(stTop);
+
+      // Подушечки мха и маленькие грибочки у пня
+      var mossMat = new THREE.MeshStandardMaterial({ color: 0x5c9638, roughness: 0.95 });
+      [[-0.36, 0.83, 0.25, 0.24], [-0.48, 0.58, 0.34, 0.19], [0.22, 0.86, -0.36, 0.20]].forEach(function (mp) {
+        var mm = new THREE.Mesh(new THREE.IcosahedronGeometry(mp[3], 1), mossMat);
+        mm.scale.set(1.15, 0.42, 0.95);
+        mm.position.set(mp[0], mp[1], mp[2]);
+        stumpGroup.add(mm);
+      });
+      var stemMushMat = new THREE.MeshStandardMaterial({ color: 0xf4ead5, roughness: 0.85 });
+      var capMushMat = new THREE.MeshStandardMaterial({ color: 0xc95238, roughness: 0.65 });
+      var dotMushMat = new THREE.MeshStandardMaterial({ color: 0xfff5e0, roughness: 0.8 });
+      [[0.72, 0.0, 0.42, 1.0], [0.88, 0.0, 0.22, 0.72], [0.58, 0.0, 0.60, 0.58]].forEach(function (ms) {
+        var mg = new THREE.Group();
+        mg.position.set(ms[0], 0.02, ms[2]);
+        mg.scale.setScalar(ms[3]);
+        mg.rotation.z = randRange(-0.14, 0.14);
+        var st = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.048, 0.18, 7), stemMushMat);
+        st.position.y = 0.09;
+        var cp = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), capMushMat);
+        cp.position.y = 0.16;
+        cp.scale.y = 0.8;
+        cp.castShadow = true;
+        mg.add(st, cp);
+        for (var di = 0; di < 4; di++) {
+          var da = di * 1.57 + 0.4;
+          var dot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 5, 5), dotMushMat);
+          dot.position.set(Math.cos(da) * 0.062, 0.22, Math.sin(da) * 0.062);
+          dot.scale.y = 0.5;
+          mg.add(dot);
+        }
+        stumpGroup.add(mg);
+      });
+      registerPickable(stumpGroup, { key: 'stump', label: 'Моховой пень' });
+      obstacles.push({ x: STUMP_POS.x, z: STUMP_POS.z, r: 1.05 });
+      grassExclusions.push({ x: STUMP_POS.x, z: STUMP_POS.z, r: 0.78 });
+      shadowSpheres.push(new THREE.Vector4(STUMP_POS.x, stumpY + 0.45, STUMP_POS.z, 0.78));
+
+      // ---------- Камни ----------
+      var rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 });
+      function makeRockMesh(rx, ry, rz, seedOff) {
+        var geo = new THREE.IcosahedronGeometry(1, 2);
+        var p = geo.attributes.position;
+        var cols = new Float32Array(p.count * 3);
+        var cBot = new THREE.Color(0x636869);
+        var cTop = new THREE.Color(0x9ca19e);
+        var cMoss = new THREE.Color(0x678f48);
+        var cc = new THREE.Color();
+        for (var i = 0; i < p.count; i++) {
+          var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          var n = noise3(x * 1.2 + seedOff, y * 1.2, z * 1.2 - seedOff);
+          var sc = 1.0 + n * 0.22;
+          x *= rx * sc; y *= ry * sc; z *= rz * sc;
+          if (y < -ry * 0.35) y *= 0.55;
+          p.setXYZ(i, x, y, z);
+          var h = clamp((y / ry + 0.5) / 1.4, 0, 1);
+          cc.copy(cBot).lerp(cTop, h);
+          if (h > 0.68 && n > -0.05) cc.lerp(cMoss, smoothstep(0.68, 0.98, h) * 0.62);
+          cols[i * 3] = cc.r; cols[i * 3 + 1] = cc.g; cols[i * 3 + 2] = cc.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        var m = new THREE.Mesh(geo, rockMat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+      }
+      ROCK_CLUSTERS.forEach(function (rc, idx) {
+        var rg = new THREE.Group();
+        rg.position.set(rc.x, getGroundY(rc.x, rc.z), rc.z);
+        rg.scale.setScalar(rc.s);
+        var main = makeRockMesh(0.68, 0.48, 0.56, idx * 3.7 + 0.5);
+        main.position.set(0, 0.22, 0);
+        main.rotation.y = idx * 1.1;
+        var side1 = makeRockMesh(0.42, 0.30, 0.36, idx * 3.7 + 1.9);
+        side1.position.set(0.58, 0.12, 0.26);
+        var side2 = makeRockMesh(0.28, 0.20, 0.25, idx * 3.7 + 2.8);
+        side2.position.set(-0.46, 0.08, 0.34);
+        rg.add(main, side1, side2);
+        registerPickable(rg, { key: 'rock', label: 'Луговые камни' });
+        scene.add(rg);
+        obstacles.push({ x: rc.x, z: rc.z, r: 0.92 * rc.s });
+        grassExclusions.push({ x: rc.x, z: rc.z, r: 0.65 * rc.s });
+      });
+
+      // ---------- Кусты (включая укромный куст для робкого зайца) ----------
+      var bushes = [];
+      var shelterBush = null;
+      var berryMat = new THREE.MeshStandardMaterial({ color: 0xd93848, roughness: 0.32, metalness: 0.05 });
+      var blossomMat = new THREE.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.7 });
+      var berryGeo = new THREE.SphereGeometry(0.055, 7, 6);
+
+      BUSH_SPECS.forEach(function (bs, idx) {
+        var bg = new THREE.Group();
+        var by = getGroundY(bs.x, bs.z);
+        bg.position.set(bs.x, by - 0.08, bs.z);
+        bg.scale.setScalar(bs.s);
+        var inner = new THREE.Group();
+        bg.add(inner);
+
+        var puffs = bs.shelter ? [
+          [0.0, 0.72, -0.1, 1.05, 0.82],
+          [-0.85, 0.56, 0.12, 0.82, 0.80],
+          [0.88, 0.58, 0.08, 0.85, 0.80],
+          [-0.35, 0.52, 0.68, 0.68, 0.74],
+          [0.48, 0.50, 0.62, 0.72, 0.74],
+          [0.12, 1.02, -0.22, 0.72, 0.80],
+          [-0.45, 0.64, -0.68, 0.76, 0.78]
+        ] : [
+          [0.0, 0.64, 0.0, 0.92, 0.80],
+          [-0.68, 0.46, 0.18, 0.68, 0.78],
+          [0.72, 0.48, -0.05, 0.70, 0.78],
+          [0.12, 0.45, 0.58, 0.60, 0.74],
+          [-0.18, 0.88, -0.15, 0.58, 0.80]
+        ];
+        puffs.forEach(function (pf, pi) {
+          var g = makeFoliagePuffGeo(
+            pf[3], 2, idx * 4.1 + pi * 1.7,
+            0x235227, bs.shelter ? 0x387c36 : 0x418638, bs.shelter ? 0x6cb247 : 0x78bd4c,
+            pf[4]
+          );
+          var m = new THREE.Mesh(g, foliageMat);
+          m.position.set(pf[0], pf[1], pf[2]);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          inner.add(m);
+        });
+
+        // Ягоды или крошечные белые цветочки
+        var count = bs.berries ? 14 : 9;
+        for (var bi = 0; bi < count; bi++) {
+          var pf = puffs[bi % puffs.length];
+          var a = rand() * Math.PI * 2;
+          var el = randRange(0.05, 0.75);
+          var rr = pf[3] * 0.96;
+          var dot = new THREE.Mesh(berryGeo, bs.berries ? berryMat : blossomMat);
+          dot.position.set(
+            pf[0] + Math.cos(a) * Math.cos(el) * rr,
+            pf[1] + Math.sin(el) * rr * pf[4],
+            pf[2] + Math.sin(a) * Math.cos(el) * rr
+          );
+          if (!bs.berries) dot.scale.setScalar(0.85);
+          inner.add(dot);
+        }
+
+        var info = {
+          key: bs.shelter ? 'shelter' : 'bush',
+          label: bs.shelter ? 'Укромный куст' : 'Лесной куст',
+          bushIndex: idx
+        };
+        registerPickable(bg, info);
+        scene.add(bg);
+
+        var rec = { group: bg, inner: inner, spec: bs, rustle: 0, phase: idx * 1.7 };
+        bushes.push(rec);
+        if (bs.shelter) shelterBush = rec;
+
+        obstacles.push({ x: bs.x, z: bs.z, r: (bs.shelter ? 1.45 : 1.15) * bs.s, isShelter: !!bs.shelter });
+        grassExclusions.push({ x: bs.x, z: bs.z, r: 0.85 * bs.s });
+        if (shadowSpheres.length < 8) {
+          shadowSpheres.push(new THREE.Vector4(bs.x, by + 0.65 * bs.s, bs.z, 1.25 * bs.s));
+        }
+      });
+      while (shadowSpheres.length < 8) shadowSpheres.push(new THREE.Vector4(0, -50, 0, 0.01));
+
+      // ---------- Ромашки и тюльпаны ----------
+      var flowerClumps = [];
+      var stemMat = new THREE.MeshStandardMaterial({ color: 0x458532, roughness: 0.82 });
+      var tulipLeafMat = new THREE.MeshStandardMaterial({ color: 0x3f8042, roughness: 0.78 });
+      var daisyPetalMat = new THREE.MeshStandardMaterial({ color: 0xfffdf7, roughness: 0.68 });
+      var daisyCenterMat = new THREE.MeshStandardMaterial({ color: 0xf4b924, roughness: 0.75 });
+
+      // Заготовка венчика ромашки (10 лепестков в одной геометрии)
+      var daisyPetalsBase = (function () {
+        var parts = [];
+        for (var i = 0; i < 10; i++) {
+          var a = (i / 10) * Math.PI * 2;
+          var pg = new THREE.SphereGeometry(0.055, 6, 4);
+          pg.scale(1.65, 0.22, 0.56);
+          pg.translate(0.115, -0.005, 0);
+          pg.rotateZ(-0.12);
+          pg.rotateY(a);
+          parts.push(pg);
+        }
+        var m = mergeGeos(parts);
+        parts.forEach(function (g) { g.dispose(); });
+        return m;
+      })();
+      var daisyCenterBase = new THREE.SphereGeometry(0.062, 8, 6);
+      daisyCenterBase.scale(1, 0.55, 1);
+
+      // Заготовка бутона тюльпана (6 изогнутых лепестков чашечкой)
+      var tulipCupBase = (function () {
+        var parts = [];
+        for (var i = 0; i < 6; i++) {
+          var inner = i % 2 === 0;
+          var a = (i / 6) * Math.PI * 2;
+          var pg = new THREE.SphereGeometry(0.075, 7, 6);
+          pg.scale(0.68, 1.48, 0.24);
+          pg.translate(0, 0.095, inner ? 0.042 : 0.054);
+          pg.rotateX(inner ? 0.14 : 0.28);
+          pg.rotateY(a);
+          parts.push(pg);
+        }
+        var m = mergeGeos(parts);
+        parts.forEach(function (g) { g.dispose(); });
+        return m;
+      })();
+
+      var tulipPalette = [0xe84a5f, 0xf27999, 0xf7c942, 0xf58b4c, 0xa86be0];
+      var tulipMats = tulipPalette.map(function (hex) {
+        return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55 });
+      });
+
+      function addDaisyPatch(cx, cz, count, spread) {
+        var patchGroup = new THREE.Group();
+        var py = getGroundY(cx, cz);
+        patchGroup.position.set(cx, py, cz);
+        var stems = [], petals = [], centers = [];
+        for (var i = 0; i < count; i++) {
+          var a = (i / count) * Math.PI * 2 + randRange(-0.4, 0.4);
+          var r = i === 0 ? 0.04 : randRange(0.14, spread);
+          var lx = Math.cos(a) * r;
+          var lz = Math.sin(a) * r;
+          var ly = getGroundY(cx + lx, cz + lz) - py - 0.02;
+          var h = randRange(0.30, 0.48);
+          var sc = randRange(0.85, 1.25);
+          var tiltX = randRange(-0.18, 0.18);
+          var tiltZ = randRange(-0.18, 0.18);
+          var sg = new THREE.CylinderGeometry(0.012, 0.016, h, 5);
+          sg.translate(0, h * 0.5, 0);
+          sg.rotateX(tiltX); sg.rotateZ(tiltZ);
+          sg.translate(lx, ly, lz);
+          stems.push(sg);
+
+          var top = new THREE.Vector3(0, h, 0).applyEuler(new THREE.Euler(tiltX, 0, tiltZ, 'ZYX'));
+          var pg = daisyPetalsBase.clone();
+          pg.scale(sc, sc, sc);
+          pg.rotateY(rand() * Math.PI);
+          pg.rotateX(tiltX + 0.14); pg.rotateZ(tiltZ);
+          pg.translate(lx + top.x, ly + top.y, lz + top.z);
+          petals.push(pg);
+
+          var cg = daisyCenterBase.clone();
+          cg.scale(sc, sc, sc);
+          cg.translate(lx + top.x, ly + top.y + 0.012 * sc, lz + top.z);
+          centers.push(cg);
+        }
+        var sm = new THREE.Mesh(mergeGeos(stems), stemMat);
+        var pm = new THREE.Mesh(mergeGeos(petals), daisyPetalMat);
+        var cm = new THREE.Mesh(mergeGeos(centers), daisyCenterMat);
+        pm.castShadow = true;
+        stems.concat(petals, centers).forEach(function (g) { g.dispose(); });
+        patchGroup.add(sm, pm, cm);
+        addHitSphere(patchGroup, Math.max(0.55, spread + 0.25), new THREE.Vector3(0, 0.28, 0), {
+          key: 'daisy', label: 'Ромашки', clumpIdx: flowerClumps.length
+        });
+        scene.add(patchGroup);
+        flowerClumps.push({ group: patchGroup, phase: rand() * 6.28, bounce: 0 });
+      }
+
+      function addTulipPatch(cx, cz, count, spread, colorIdx) {
+        var patchGroup = new THREE.Group();
+        var py = getGroundY(cx, cz);
+        patchGroup.position.set(cx, py, cz);
+        var greens = [], cups = [];
+        for (var i = 0; i < count; i++) {
+          var a = (i / count) * Math.PI * 2 + randRange(-0.4, 0.4);
+          var r = i === 0 ? 0.04 : randRange(0.14, spread);
+          var lx = Math.cos(a) * r;
+          var lz = Math.sin(a) * r;
+          var ly = getGroundY(cx + lx, cz + lz) - py - 0.02;
+          var h = randRange(0.38, 0.56);
+          var sc = randRange(0.92, 1.25);
+          var tiltX = randRange(-0.14, 0.14);
+          var tiltZ = randRange(-0.14, 0.14);
+
+          var sg = new THREE.CylinderGeometry(0.015, 0.021, h, 5);
+          sg.translate(0, h * 0.5, 0);
+          sg.rotateX(tiltX); sg.rotateZ(tiltZ);
+          sg.translate(lx, ly, lz);
+          greens.push(sg);
+
+          for (var li = 0; li < 2; li++) {
+            var lf = new THREE.ConeGeometry(0.055, h * 0.68, 4);
+            lf.scale(1.0, 1.0, 0.24);
+            lf.translate(0, h * 0.34, 0.03);
+            lf.rotateX(0.34 + li * 0.1);
+            lf.rotateY(li * Math.PI + rand() * 0.8);
+            lf.translate(lx, ly, lz);
+            greens.push(lf);
+          }
+
+          var top = new THREE.Vector3(0, h - 0.02, 0).applyEuler(new THREE.Euler(tiltX, 0, tiltZ, 'ZYX'));
+          var cg = tulipCupBase.clone();
+          cg.scale(sc, sc, sc);
+          cg.rotateY(rand() * Math.PI);
+          cg.rotateX(tiltX); cg.rotateZ(tiltZ);
+          cg.translate(lx + top.x, ly + top.y, lz + top.z);
+          cups.push(cg);
+        }
+        var gm = new THREE.Mesh(mergeGeos(greens), tulipLeafMat);
+        var cm = new THREE.Mesh(mergeGeos(cups), tulipMats[colorIdx % tulipMats.length]);
+        cm.castShadow = true;
+        greens.concat(cups).forEach(function (g) { g.dispose(); });
+        patchGroup.add(gm, cm);
+        addHitSphere(patchGroup, Math.max(0.55, spread + 0.25), new THREE.Vector3(0, 0.32, 0), {
+          key: 'tulip', label: 'Тюльпаны', clumpIdx: flowerClumps.length
+        });
+        scene.add(patchGroup);
+        flowerClumps.push({ group: patchGroup, phase: rand() * 6.28, bounce: 0 });
+      }
+
+      [
+        [-2.2, 2.8, 7, 0.62], [1.85, 3.65, 6, 0.55], [-0.95, 4.4, 6, 0.58],
+        [2.35, -0.35, 5, 0.42], [-3.2, -0.45, 6, 0.52], [0.45, -3.4, 7, 0.65],
+        [-5.1, 1.55, 6, 0.58], [4.9, -0.3, 6, 0.52], [3.5, 3.9, 5, 0.50],
+        [-1.9, -4.4, 6, 0.60], [1.5, -5.2, 5, 0.55]
+      ].forEach(function (d) { addDaisyPatch(d[0], d[1], d[2], d[3]); });
+
+      [
+        [-3.25, 3.55, 6, 0.52, 0], [3.15, 2.75, 6, 0.52, 1],
+        [-1.65, -2.55, 5, 0.46, 2], [4.15, -2.25, 5, 0.46, 0],
+        [-4.25, 0.45, 5, 0.48, 3], [0.65, 4.75, 5, 0.48, 4],
+        [5.45, 2.85, 5, 0.48, 2], [-0.25, -4.15, 5, 0.45, 1],
+        [-2.9, 4.85, 4, 0.42, 3]
+      ].forEach(function (t) { addTulipPatch(t[0], t[1], t[2], t[3], t[4]); });
+
+      // ---------- Колышущаяся трава (14 500 травинок, 1 draw call) ----------
+      var hareUniforms = [
+        new THREE.Vector4(0, -10, 0, 0.6),
+        new THREE.Vector4(0, -10, 0, 0.5),
+        new THREE.Vector4(0, -10, 0, 0.4)
+      ];
+      var grassUniforms = {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.35, 0.6, -0.72).normalize() },
+        uSunColor: { value: new THREE.Color(0xfff0cc) },
+        uSunIntensity: { value: 1.3 },
+        uSkyColor: { value: new THREE.Color(0xb8e0ff) },
+        uGroundColor: { value: new THREE.Color(0x3a6128) },
+        uAmbientStrength: { value: 0.72 },
+        uFogColor: { value: fog.color.clone() },
+        uFogDensity: { value: fog.density },
+        uShadowStrength: { value: 0.52 },
+        uShadowSpheres: { value: shadowSpheres },
+        uHares: { value: hareUniforms },
+        uRipple: { value: new THREE.Vector4(0, 0, -99, 0) }
+      };
+
+      (function buildGrass() {
+        var segs = 3;
+        var vPos = [];
+        var vIdx = [];
+        for (var s = 0; s <= segs; s++) {
+          var t = s / segs;
+          var w = 0.036 * (1.0 - t * 0.88);
+          if (s < segs) {
+            vPos.push(-w, t, 0, w, t, 0);
+          } else {
+            vPos.push(0, 1.0, 0);
+          }
+        }
+        for (var k = 0; k < segs - 1; k++) {
+          var b = k * 2;
+          vIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+        var last = (segs - 1) * 2;
+        vIdx.push(last, last + 1, last + 2);
+
+        var maxCount = 14500;
+        var offsets = new Float32Array(maxCount * 3);
+        var params = new Float32Array(maxCount * 4); // widthScale, height, yaw, lean
+        var shades = new Float32Array(maxCount);
+        var count = 0;
+        var attempts = 0;
+
+        while (count < maxCount && attempts < maxCount * 2.2) {
+          attempts++;
+          // Плотная посадка в центре поляны, мягкое разрежение к краям
+          var u = rand();
+          var r = u < 0.72 ? Math.sqrt(rand()) * 11.2 : 10.5 + Math.pow(rand(), 0.85) * 14.5;
+          var ang = rand() * Math.PI * 2;
+          var gx = Math.cos(ang) * r;
+          var gz = Math.sin(ang) * r;
+
+          var blocked = false;
+          for (var ei = 0; ei < grassExclusions.length; ei++) {
+            var ex = grassExclusions[ei];
+            var dx = gx - ex.x, dz = gz - ex.z;
+            if (dx * dx + dz * dz < ex.r * ex.r) { blocked = true; break; }
+          }
+          if (blocked) continue;
+
+          // Чуть реже на едва заметной тропинке
+          var pathX = Math.sin(gz * 0.24) * 1.8 + 0.6;
+          if (r < 9.0 && Math.abs(gx - pathX) < 0.52 && rand() < 0.62) continue;
+
+          var gy = getGroundY(gx, gz);
+          var patch = fbm2(gx * 0.35 + 5.2, gz * 0.35 - 2.8);
+          // В центре трава чуть ниже, чтобы зайчонок и лапки были прекрасно видны
+          var clearFactor = lerp(0.62, 1.18, smoothstep(2.6, 8.2, r));
+          var h = (0.28 + patch * 0.34 + rand() * 0.14) * clearFactor;
+          // Пучки повыше у краёв камней и пня
+          for (var oi = 0; oi < obstacles.length; oi++) {
+            var ob = obstacles[oi];
+            var od = Math.hypot(gx - ob.x, gz - ob.z);
+            if (od < ob.r + 0.55) { h *= 1.24; break; }
+          }
+          var ws = randRange(0.78, 1.35) * (r > 13 ? 1.28 : 1.0);
+
+          offsets[count * 3] = gx;
+          offsets[count * 3 + 1] = gy - 0.03;
+          offsets[count * 3 + 2] = gz;
+          params[count * 4] = ws;
+          params[count * 4 + 1] = h;
+          params[count * 4 + 2] = rand() * Math.PI * 2;
+          params[count * 4 + 3] = randRange(0.14, 0.36);
+          shades[count] = clamp(patch * 0.75 + rand() * 0.35, 0, 1);
+          count++;
+        }
+
+        var instGeo = new THREE.InstancedBufferGeometry();
+        instGeo.instanceCount = count;
+        instGeo.setAttribute('position', new THREE.Float32BufferAttribute(vPos, 3));
+        instGeo.setIndex(vIdx);
+        instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+        instGeo.setAttribute('aParam', new THREE.InstancedBufferAttribute(params, 4));
+        instGeo.setAttribute('aShade', new THREE.InstancedBufferAttribute(shades, 1));
+
+        var grassMat = new THREE.ShaderMaterial({
+          side: THREE.DoubleSide,
+          uniforms: grassUniforms,
+          vertexShader: [
+            'attribute vec3 aOffset;',
+            'attribute vec4 aParam;',
+            'attribute float aShade;',
+            'uniform float uTime;',
+            'uniform vec4 uHares[3];',
+            'uniform vec4 uRipple;',
+            'varying float vH;',
+            'varying float vShade;',
+            'varying float vGust;',
+            'varying float vFogDepth;',
+            'varying vec3 vWorldPos;',
+            'void main() {',
+            '  float t = position.y;',
+            '  float t2 = t * t;',
+            '  float ws = aParam.x;',
+            '  float h = aParam.y;',
+            '  float yaw = aParam.z;',
+            '  float lean = aParam.w;',
+            '  float cy = cos(yaw), sy = sin(yaw);',
+            '  vec3 local = vec3(position.x * ws, t * h, lean * h * t2);',
+            '  vec3 p = vec3(local.x * cy - local.z * sy, local.y, local.x * sy + local.z * cy);',
+            '  // Бегущие волны ветра + лёгкое дрожание кончиков',
+            '  float wave1 = sin(uTime * 1.45 + aOffset.x * 0.34 + aOffset.z * 0.22);',
+            '  float wave2 = sin(uTime * 2.35 - aOffset.x * 0.18 + aOffset.z * 0.48 + 1.3);',
+            '  float gust = 0.5 + 0.5 * sin(uTime * 0.62 + aOffset.x * 0.14 + aOffset.z * 0.09);',
+            '  float flutter = sin(uTime * 4.8 + aOffset.x * 2.7 + aOffset.z * 3.1) * 0.05;',
+            '  float windX = (0.14 + gust * 0.28 + wave1 * 0.16 + flutter) * h * t2;',
+            '  float windZ = (0.06 + gust * 0.11 + wave2 * 0.11) * h * t2;',
+            '  p.x += windX;',
+            '  p.z += windZ;',
+            '  // Расступание травы вокруг зайцев',
+            '  for (int i = 0; i < 3; i++) {',
+            '    vec2 d = aOffset.xz - uHares[i].xz;',
+            '    float dist = length(d);',
+            '    float rad = uHares[i].w;',
+            '    float yClose = 1.0 - smoothstep(0.2, 0.95, abs(uHares[i].y - aOffset.y));',
+            '    if (dist < rad && dist > 0.001) {',
+            '      float push = (1.0 - dist / rad) * yClose * 0.55 * h * t2;',
+            '      p.xz += (d / dist) * push;',
+            '      p.y -= push * 0.32;',
+            '    }',
+            '  }',
+            '  // Волна от клика по поляне',
+            '  float age = uTime - uRipple.z;',
+            '  if (age > 0.0 && age < 2.2) {',
+            '    vec2 rd = aOffset.xz - uRipple.xy;',
+            '    float rDist = length(rd);',
+            '    float rw = rDist - age * 4.4;',
+            '    float ring = exp(-rw * rw * 1.4) * (1.0 - age / 2.2) * uRipple.w;',
+            '    if (rDist > 0.001) p.xz += (rd / rDist) * ring * 0.42 * h * t2;',
+            '  }',
+            '  // Сохраняем длину травинки при сильном наклоне',
+            '  p.y -= (windX * windX + windZ * windZ) * 0.32;',
+            '  vec3 wp = aOffset + p;',
+            '  vWorldPos = wp;',
+            '  vH = t;',
+            '  vShade = aShade;',
+            '  vGust = gust * 0.65 + (wave1 * 0.5 + 0.5) * 0.35;',
+            '  vec4 mv = viewMatrix * vec4(wp, 1.0);',
+            '  vFogDepth = -mv.z;',
+            '  gl_Position = projectionMatrix * mv;',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'uniform vec3 uSunDir;',
+            'uniform vec3 uSunColor;',
+            'uniform float uSunIntensity;',
+            'uniform vec3 uSkyColor;',
+            'uniform vec3 uGroundColor;',
+            'uniform float uAmbientStrength;',
+            'uniform vec3 uFogColor;',
+            'uniform float uFogDensity;',
+            'uniform float uShadowStrength;',
+            'uniform vec4 uShadowSpheres[8];',
+            'varying float vH;',
+            'varying float vShade;',
+            'varying float vGust;',
+            'varying float vFogDepth;',
+            'varying vec3 vWorldPos;',
+            'void main() {',
+            '  // Цвета в линейном пространстве (с учётом #include <encodings_fragment>)',
+            '  vec3 baseCol = mix(vec3(0.055, 0.145, 0.032), vec3(0.095, 0.21, 0.042), vShade);',
+            '  vec3 tipCol  = mix(vec3(0.19, 0.42, 0.068), vec3(0.39, 0.58, 0.095), vShade);',
+            '  vec3 albedo = mix(baseCol, tipCol, smoothstep(0.0, 0.92, vH));',
+            '  albedo *= 0.92 + vGust * 0.22 * vH;',
+            '  // Мягкая аналитическая тень от кроны дуба, пня и кустов вдоль солнца',
+            '  vec3 sd = normalize(uSunDir);',
+            '  float shadow = 1.0;',
+            '  if (sd.y > 0.02) {',
+            '    for (int i = 0; i < 8; i++) {',
+            '      vec4 sp = uShadowSpheres[i];',
+            '      vec3 oc = sp.xyz - vWorldPos;',
+            '      float proj = dot(oc, sd);',
+            '      if (proj > 0.0) {',
+            '        float d2 = dot(oc, oc) - proj * proj;',
+            '        float r = sp.w;',
+            '        float s = smoothstep(r * r * 0.35, r * r * 1.18, d2);',
+            '        shadow = min(shadow, mix(1.0 - uShadowStrength, 1.0, s));',
+            '      }',
+            '    }',
+            '  }',
+            '  vec3 amb = mix(uGroundColor, uSkyColor, 0.35 + 0.65 * vH) * uAmbientStrength;',
+            '  float ndl = 0.42 + 0.58 * max(sd.y, 0.0);',
+            '  vec3 viewDir = normalize(cameraPosition - vWorldPos);',
+            '  float bl = max(dot(viewDir, -sd), 0.0);',
+            '  float backLit = bl * bl * bl * vH;',
+            '  vec3 diff = uSunColor * uSunIntensity * (ndl * 0.62 + backLit * 0.52) * shadow;',
+            '  float ao = 0.48 + 0.52 * smoothstep(0.0, 0.65, vH);',
+            '  vec3 col = albedo * (amb + diff) * ao;',
+            '  float fogF = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);',
+            '  col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));',
+            '  gl_FragColor = vec4(col, 1.0);',
+            '  #include <tonemapping_fragment>',
+            '  #include <encodings_fragment>',
+            '}'
+          ].join('\n')
+        });
+
+        var grassMesh = new THREE.Mesh(instGeo, grassMat);
+        grassMesh.frustumCulled = false;
+        scene.add(grassMesh);
+      })();
+      // ---------- Бабочки ----------
+      var butterflies = [];
+      (function buildButterflies() {
+        function makeWingGeo(isRight) {
+          var sh = new THREE.Shape();
+          // Переднее и заднее крыло в одном изящном силуэте
+          sh.moveTo(0, 0.01);
+          sh.bezierCurveTo(0.05, 0.14, 0.20, 0.18, 0.23, 0.09);
+          sh.bezierCurveTo(0.25, 0.02, 0.17, -0.02, 0.11, -0.02);
+          sh.bezierCurveTo(0.18, -0.05, 0.17, -0.15, 0.09, -0.16);
+          sh.bezierCurveTo(0.03, -0.16, 0.01, -0.09, 0, -0.04);
+          sh.closePath();
+          var geo = new THREE.ShapeGeometry(sh, 10);
+          // Нормализуем UV в [0..1]
+          var p = geo.attributes.position;
+          var uv = geo.attributes.uv;
+          for (var i = 0; i < p.count; i++) {
+            var x = p.getX(i), y = p.getY(i);
+            uv.setXY(i, clamp(x / 0.24, 0, 1), clamp((y + 0.16) / 0.34, 0, 1));
+          }
+          // Кладём крыло горизонтально в XZ, чтобы переднее крыло (+Y) смотрело вперёд (+Z)
+          geo.rotateX(Math.PI / 2);
+          if (!isRight) geo.scale(-1, 1, 1);
+          geo.computeVertexNormals();
+          return geo;
+        }
+        var wingGeoR = makeWingGeo(true);
+        var wingGeoL = makeWingGeo(false);
+        var bodyGeo = new THREE.CylinderGeometry(0.012, 0.008, 0.16, 6);
+        bodyGeo.rotateX(Math.PI / 2);
+        var bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a211d, roughness: 0.7 });
+
+        var palettes = [
+          { inner: '#ff9d2e', mid: '#ff6b1a', edge: '#2b1b14', spot: '#fff7e0' },
+          { inner: '#7de2ff', mid: '#3a95f0', edge: '#1b2c4f', spot: '#f0fbff' },
+          { inner: '#fff37a', mid: '#f2c929', edge: '#5a4a16', spot: '#ffffff' },
+          { inner: '#ffb5d0', mid: '#e86898', edge: '#3d1d2e', spot: '#fff5f8' }
+        ];
+        var wingMats = palettes.map(function (pal) {
+          return new THREE.MeshStandardMaterial({
+            map: makeButterflyWingTexture(pal),
+            side: THREE.DoubleSide,
+            roughness: 0.5,
+            emissive: new THREE.Color(pal.mid),
+            emissiveIntensity: 0.12
+          });
+        });
+
+        var specs = [
+          { cx: -1.8, cz: 2.2, rx: 2.4, rz: 1.7, y: 1.35, sp: 0.42, pal: 0, s: 1.05 },
+          { cx: 2.3,  cz: 1.9, rx: 2.2, rz: 2.0, y: 1.55, sp: 0.36, pal: 1, s: 0.98 },
+          { cx: 0.2,  cz: -1.4, rx: 3.1, rz: 1.8, y: 1.85, sp: 0.31, pal: 2, s: 0.92 },
+          { cx: -2.9, cz: -0.2, rx: 1.9, rz: 2.2, y: 1.65, sp: 0.45, pal: 3, s: 1.0 },
+          { cx: 3.6,  cz: -0.8, rx: 2.0, rz: 1.6, y: 1.45, sp: 0.39, pal: 0, s: 0.88 },
+          { cx: 0.4,  cz: 3.5, rx: 2.6, rz: 1.3, y: 1.25, sp: 0.48, pal: 1, s: 0.95 }
+        ];
+        specs.forEach(function (sp, idx) {
+          var g = new THREE.Group();
+          var wm = wingMats[sp.pal];
+          var pivL = new THREE.Group();
+          var pivR = new THREE.Group();
+          pivL.add(new THREE.Mesh(wingGeoL, wm));
+          pivR.add(new THREE.Mesh(wingGeoR, wm));
+          var bd = new THREE.Mesh(bodyGeo, bodyMat);
+          g.add(bd, pivL, pivR);
+          g.scale.setScalar(sp.s);
+          addHitSphere(g, 0.48, null, { key: 'butterfly', label: 'Бабочка', bfIdx: idx });
+          scene.add(g);
+          butterflies.push({
+            group: g, pivL: pivL, pivR: pivR, spec: sp,
+            phase: idx * 1.47, flapPhase: idx * 2.3, boost: 0,
+            prev: new THREE.Vector3(sp.cx, sp.y, sp.cz)
+          });
+        });
+      })();
+
+      // ---------- Атмосферные частицы: пыльца, светлячки, листья ----------
+      // Дневная солнечная пыльца
+      var pollenCount = 75;
+      var pollenPos = new Float32Array(pollenCount * 3);
+      var pollenSeed = [];
+      for (var pi = 0; pi < pollenCount; pi++) {
+        var px = randRange(-9, 9), pz = randRange(-7, 7);
+        var py = getGroundY(px, pz) + randRange(0.5, 4.2);
+        pollenPos[pi * 3] = px; pollenPos[pi * 3 + 1] = py; pollenPos[pi * 3 + 2] = pz;
+        pollenSeed.push({ x: px, y: py, z: pz, ph: rand() * 6.28, sp: randRange(0.25, 0.65) });
+      }
+      var pollenGeo = new THREE.BufferGeometry();
+      pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
+      var pollenMat = new THREE.PointsMaterial({
+        map: glowSoftTex, color: 0xfff6d2, size: 0.14,
+        transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      var pollen = new THREE.Points(pollenGeo, pollenMat);
+      scene.add(pollen);
+
+      // Сумеречные светлячки
+      var ffCount = 52;
+      var ffPos = new Float32Array(ffCount * 3);
+      var ffPhase = new Float32Array(ffCount);
+      var ffBase = [];
+      for (var fi = 0; fi < ffCount; fi++) {
+        var fx = randRange(-8.5, 8.5), fz = randRange(-6.5, 6.2);
+        var fy = getGroundY(fx, fz) + randRange(0.45, 2.8);
+        ffPos[fi * 3] = fx; ffPos[fi * 3 + 1] = fy; ffPos[fi * 3 + 2] = fz;
+        ffPhase[fi] = rand() * Math.PI * 2;
+        ffBase.push({ x: fx, y: fy, z: fz, r: randRange(0.35, 0.95), sp: randRange(0.4, 0.9) });
+      }
+      var ffGeo = new THREE.BufferGeometry();
+      ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+      ffGeo.setAttribute('aPhase', new THREE.BufferAttribute(ffPhase, 1));
+      var ffUniforms = {
+        uTime: { value: 0 },
+        uOpacity: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+      };
+      var ffMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: ffUniforms,
+        vertexShader: [
+          'attribute float aPhase;',
+          'uniform float uTime;',
+          'uniform float uPixelRatio;',
+          'varying float vGlow;',
+          'void main() {',
+          '  vGlow = pow(max(0.5 + 0.5 * sin(uTime * 2.2 + aPhase), 0.0001), 1.8);',
+          '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+          '  gl_PointSize = clamp((130.0 / max(-mv.z, 1.0)) * (0.65 + 0.65 * vGlow) * uPixelRatio, 4.0, 28.0);',
+          '  gl_Position = projectionMatrix * mv;',
+          '}'
+        ].join('\n'),
+        fragmentShader: [
+          'uniform float uOpacity;',
+          'varying float vGlow;',
+          'void main() {',
+          '  float d = length(gl_PointCoord - vec2(0.5));',
+          '  float core = smoothstep(0.22, 0.0, d);',
+          '  float halo = smoothstep(0.5, 0.05, d) * 0.65;',
+          '  float a = (core + halo) * vGlow * uOpacity;',
+          '  if (a < 0.01) discard;',
+          '  vec3 col = mix(vec3(0.72, 0.95, 0.32), vec3(1.0, 0.96, 0.68), core);',
+          '  gl_FragColor = vec4(col, a);',
+          '}'
+        ].join('\n')
+      });
+      var fireflies = new THREE.Points(ffGeo, ffMat);
+      scene.add(fireflies);
+
+      // Лёгкий тёплый отблеск светлячков у поляны в сумерках
+      var fireflyLight = new THREE.PointLight(0xffe07d, 0.0, 9.5, 2);
+      fireflyLight.position.set(1.2, 1.5, 0.8);
+      scene.add(fireflyLight);
+
+      // Опадающие и взлетающие листья (пул)
+      var leafPool = [];
+      var leafDropGeo = new THREE.PlaneGeometry(0.14, 0.09);
+      var leafDropMats = [
+        new THREE.MeshStandardMaterial({ color: 0x67ad3f, side: THREE.DoubleSide, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0x8cc64e, side: THREE.DoubleSide, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0x4b8e36, side: THREE.DoubleSide, roughness: 0.75 })
+      ];
+      for (var li = 0; li < 38; li++) {
+        var lm = new THREE.Mesh(leafDropGeo, leafDropMats[li % 3]);
+        lm.visible = false;
+        scene.add(lm);
+        leafPool.push({
+          mesh: lm, active: false, vel: new THREE.Vector3(),
+          rotSpd: new THREE.Vector3(), life: 0, maxLife: 1, ph: rand() * 6.28
+        });
+      }
+      function spawnLeafBurst(origin, count, spread, upSpeed) {
+        var spawned = 0;
+        for (var i = 0; i < leafPool.length && spawned < count; i++) {
+          var lf = leafPool[i];
+          if (lf.active) continue;
+          lf.active = true;
+          lf.life = 0;
+          lf.maxLife = randRange(1.8, 3.4);
+          lf.mesh.visible = true;
+          lf.mesh.position.set(
+            origin.x + randRange(-spread, spread),
+            origin.y + randRange(-spread * 0.4, spread * 0.6),
+            origin.z + randRange(-spread, spread)
+          );
+          lf.mesh.rotation.set(rand() * 6, rand() * 6, rand() * 6);
+          lf.mesh.scale.setScalar(randRange(0.75, 1.35));
+          lf.vel.set(randRange(-1.4, 1.6), randRange(0.2, upSpeed), randRange(-1.4, 1.4));
+          lf.rotSpd.set(randRange(-4, 4), randRange(-4, 4), randRange(-4, 4));
+          spawned++;
+        }
+      }
+
+      // Мягкое кольцо-отклик при клике по поляне
+      var ringMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3c4, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false
+      });
+      var clickRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.25, 32), ringMat);
+      clickRing.rotation.x = -Math.PI / 2;
+      clickRing.visible = false;
+      scene.add(clickRing);
+      var ringAge = 99;
+
+      // ---------- Три зайца разного размера ----------
+      function createHare(cfg) {
+        var root = new THREE.Group();
+        root.scale.setScalar(cfg.scale);
+
+        var furMat = new THREE.MeshStandardMaterial({
+          color: cfg.fur, bumpMap: furBumpTex, bumpScale: 0.018, roughness: 0.92, metalness: 0.0
+        });
+        var bellyMat = new THREE.MeshStandardMaterial({
+          color: cfg.belly, bumpMap: furBumpTex, bumpScale: 0.014, roughness: 0.94, metalness: 0.0
+        });
+        var tipMat = new THREE.MeshStandardMaterial({ color: cfg.earTip, roughness: 0.9 });
+        var innerEarMat = new THREE.MeshStandardMaterial({ color: 0xf2a7b0, roughness: 0.85 });
+        var noseMat = new THREE.MeshStandardMaterial({ color: 0xea8594, roughness: 0.52 });
+        var eyeMat = new THREE.MeshStandardMaterial({ color: 0x1d130e, roughness: 0.12, metalness: 0.08 });
+        var glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        var whiskerMat = new THREE.MeshBasicMaterial({ color: 0xfaf5ec, transparent: true, opacity: 0.72 });
+
+        var bodyPivot = new THREE.Group();
+        root.add(bodyPivot);
+
+        // Туловище (мягкий грушевидный силуэт)
+        var torso = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 14), furMat);
+        torso.scale.set(0.88, 0.92, 1.32);
+        torso.position.set(0, 0.29, -0.02);
+        torso.rotation.x = -0.18;
+        torso.castShadow = true; torso.receiveShadow = true;
+        bodyPivot.add(torso);
+
+        var rump = new THREE.Mesh(new THREE.SphereGeometry(0.245, 16, 12), furMat);
+        rump.scale.set(0.95, 0.94, 1.05);
+        rump.position.set(0, 0.25, -0.16);
+        rump.castShadow = true; rump.receiveShadow = true;
+        bodyPivot.add(rump);
+
+        var chest = new THREE.Mesh(new THREE.SphereGeometry(0.20, 14, 12), bellyMat);
+        chest.scale.set(0.84, 0.92, 0.85);
+        chest.position.set(0, 0.26, 0.16);
+        bodyPivot.add(chest);
+
+        var belly = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), bellyMat);
+        belly.scale.set(0.78, 0.52, 1.2);
+        belly.position.set(0, 0.14, 0.0);
+        bodyPivot.add(belly);
+
+        // Пушистый хвост-помпон
+        var tail = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), bellyMat);
+        tail.position.set(0, 0.27, -0.40);
+        tail.scale.set(1.0, 0.96, 0.95);
+        tail.castShadow = true;
+        bodyPivot.add(tail);
+
+        // Задние лапы (бедро + длинная ступня)
+        function makeHindLeg(side) {
+          var piv = new THREE.Group();
+          piv.position.set(side * 0.175, 0.19, -0.15);
+          var thigh = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 10), furMat);
+          thigh.scale.set(0.68, 0.95, 1.25);
+          thigh.position.set(0, -0.02, 0.02);
+          thigh.rotation.x = 0.22;
+          thigh.castShadow = true;
+          var foot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), bellyMat);
+          foot.scale.set(0.78, 0.52, 2.05);
+          foot.position.set(side * 0.015, -0.15, 0.13);
+          foot.castShadow = true;
+          piv.add(thigh, foot);
+          return piv;
+        }
+        var hindL = makeHindLeg(1), hindR = makeHindLeg(-1);
+        bodyPivot.add(hindL, hindR);
+
+        // Передние лапы
+        function makeFrontLeg(side) {
+          var piv = new THREE.Group();
+          piv.position.set(side * 0.115, 0.22, 0.21);
+          var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.20, 9), furMat);
+          leg.position.set(0, -0.09, 0.01);
+          leg.castShadow = true;
+          var paw = new THREE.Mesh(new THREE.SphereGeometry(0.056, 9, 8), bellyMat);
+          paw.scale.set(0.88, 0.58, 1.32);
+          paw.position.set(0, -0.185, 0.035);
+          paw.castShadow = true;
+          piv.add(leg, paw);
+          return piv;
+        }
+        var frontL = makeFrontLeg(1), frontR = makeFrontLeg(-1);
+        bodyPivot.add(frontL, frontR);
+
+        // Голова (у зайчонка чуть крупнее и круглее)
+        var bf = cfg.babyFactor || 0;
+        var headPivot = new THREE.Group();
+        headPivot.position.set(0, 0.49, 0.24);
+        headPivot.scale.setScalar(1.0 + bf * 0.18);
+        bodyPivot.add(headPivot);
+
+        var skull = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 14), furMat);
+        skull.scale.set(0.92 + bf * 0.08, 0.90 + bf * 0.06, 1.16 - bf * 0.08);
+        skull.position.set(0, 0.03, 0.03);
+        skull.castShadow = true;
+        headPivot.add(skull);
+
+        // Щёчки и подбородок
+        [-1, 1].forEach(function (side) {
+          var cheek = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), bellyMat);
+          cheek.scale.set(0.95, 0.82, 1.05);
+          cheek.position.set(side * 0.062, -0.022, 0.185);
+          headPivot.add(cheek);
+        });
+        var chin = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 7), bellyMat);
+        chin.scale.set(0.9, 0.65, 0.9);
+        chin.position.set(0, -0.068, 0.165);
+        headPivot.add(chin);
+
+        // Подёргивающийся носик + усики
+        var nosePivot = new THREE.Group();
+        nosePivot.position.set(0, 0.024, 0.242);
+        var nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), noseMat);
+        nose.scale.set(1.22, 0.82, 0.82);
+        nosePivot.add(nose);
+        // Тонкие усики
+        var whGeo = new THREE.CylinderGeometry(0.0028, 0.0015, 0.20, 4);
+        whGeo.rotateZ(Math.PI / 2);
+        [-1, 1].forEach(function (side) {
+          for (var wi = -1; wi <= 1; wi++) {
+            var wh = new THREE.Mesh(whGeo, whiskerMat);
+            wh.position.set(side * 0.145, -0.025 + wi * 0.018, -0.04);
+            wh.rotation.y = -side * (0.28 + wi * 0.08);
+            wh.rotation.z = side * (wi * 0.14 - 0.06);
+            nosePivot.add(wh);
+          }
+        });
+        headPivot.add(nosePivot);
+
+        // Выразительные глаза с бликом
+        var eyes = [];
+        [-1, 1].forEach(function (side) {
+          var eg = new THREE.Group();
+          eg.position.set(side * 0.128, 0.068, 0.112);
+          var eye = new THREE.Mesh(new THREE.SphereGeometry(0.040 + bf * 0.006, 10, 10), eyeMat);
+          var glint = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 6), glintMat);
+          glint.position.set(side * 0.020, 0.015, 0.028);
+          eg.add(eye, glint);
+          headPivot.add(eg);
+          eyes.push(eg);
+        });
+
+        // Длинные подвижные уши
+        var earLen = cfg.earLen || 0.48;
+        function makeEar(side) {
+          var piv = new THREE.Group();
+          piv.position.set(side * 0.072, 0.165, -0.015);
+          var outer = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), furMat);
+          outer.scale.set(0.92, earLen / 0.136, 0.42);
+          outer.position.set(0, earLen * 0.48, 0);
+          outer.castShadow = true;
+          var inner = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), innerEarMat);
+          inner.scale.set(0.82, (earLen * 0.78) / 0.096, 0.28);
+          inner.position.set(0, earLen * 0.47, 0.019);
+          var tip = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), tipMat);
+          tip.scale.set(0.76, 1.35, 0.36);
+          tip.position.set(0, earLen * 0.86, -0.003);
+          piv.add(outer, inner, tip);
+          return piv;
+        }
+        var earL = makeEar(1), earR = makeEar(-1);
+        headPivot.add(earL, earR);
+
+        // Лёгкий невидимый хитбокс для удобного клика
+        var info = { key: cfg.key, label: cfg.label, hareId: cfg.id };
+        registerPickable(root, info);
+        addHitSphere(root, 0.56, new THREE.Vector3(0, 0.46, 0.02), info);
+
+        var startY = getGroundY(cfg.x, cfg.z);
+        root.position.set(cfg.x, startY, cfg.z);
+        root.rotation.y = cfg.yaw;
+        scene.add(root);
+
+        return {
+          id: cfg.id, key: cfg.key, label: cfg.label, shy: !!cfg.shy,
+          scale: cfg.scale,
+          home: { x: cfg.x, z: cfg.z, r: cfg.roamR },
+          root: root, bodyPivot: bodyPivot, headPivot: headPivot,
+          nosePivot: nosePivot, earL: earL, earR: earR,
+          hindL: hindL, hindR: hindR, frontL: frontL, frontR: frontR,
+          tail: tail, eyes: eyes,
+          // Состояние движения
+          state: 'idle',
+          timer: randRange(0.9, cfg.pauseMax * 0.75),
+          pauseMin: cfg.pauseMin, pauseMax: cfg.pauseMax,
+          hopDistMin: cfg.hopDistMin, hopDistMax: cfg.hopDistMax,
+          hopHeight: cfg.hopHeight, hopDur: cfg.hopDur,
+          from: new THREE.Vector2(cfg.x, cfg.z),
+          to: new THREE.Vector2(cfg.x, cfg.z),
+          targetYaw: cfg.yaw,
+          curHopDur: cfg.hopDur,
+          curHopApex: cfg.hopHeight,
+          chainHops: 0,
+          waypoints: [],
+          afterPath: 'idle',
+          fleeMode: false,
+          binky: false,
+          // Вторичные анимации
+          phase: rand() * 6.28,
+          headTimer: randRange(1.2, 2.8),
+          headTargetYaw: 0, headTargetPitch: 0, headTargetRoll: 0,
+          headYaw: 0, headPitch: 0, headRoll: 0,
+          earFlickL: 0, earFlickR: 0, earTimer: randRange(1.0, 3.0),
+          earBaseSpread: cfg.earSpread || 0.19,
+          earBaseBack: cfg.earBack || -0.22,
+          earBounce: 0,
+          sniffTimer: randRange(0.5, 2.0), sniffBurst: 1.0,
+          blinkTimer: randRange(1.8, 4.5), blinkVal: 0,
+          hiddenTremble: 1.5
+        };
+      }
+
+      var hareBig = createHare({
+        id: 'big', key: 'hareBig', label: 'Большой заяц',
+        x: -1.45, z: 0.95, yaw: 0.55, scale: 1.24, roamR: 2.0,
+        fur: 0xb78f68, belly: 0xf4ead8, earTip: 0x6a4d34,
+        earLen: 0.52, earSpread: 0.16, earBack: -0.24,
+        pauseMin: 2.8, pauseMax: 5.0, hopDistMin: 0.95, hopDistMax: 1.65,
+        hopHeight: 0.52, hopDur: 0.54
+      });
+      var hareShy = createHare({
+        id: 'shy', key: 'hareShy', label: 'Робкий заяц', shy: true,
+        x: 1.35, z: 0.72, yaw: -0.35, scale: 0.96, roamR: 1.65,
+        fur: 0xc2bcb3, belly: 0xf7f4ee, earTip: 0x686560,
+        earLen: 0.50, earSpread: 0.18, earBack: -0.18,
+        pauseMin: 2.2, pauseMax: 4.1, hopDistMin: 0.85, hopDistMax: 1.45,
+        hopHeight: 0.48, hopDur: 0.46
+      });
+      var hareBaby = createHare({
+        id: 'baby', key: 'hareBaby', label: 'Маленький зайчонок',
+        x: -0.05, z: 2.05, yaw: 0.18, scale: 0.68, babyFactor: 1.0, roamR: 1.85,
+        fur: 0xe8cfa9, belly: 0xfffaf0, earTip: 0xc29e70,
+        earLen: 0.44, earSpread: 0.28, earBack: -0.20,
+        pauseMin: 1.6, pauseMax: 3.2, hopDistMin: 0.60, hopDistMax: 1.15,
+        hopHeight: 0.42, hopDur: 0.40
+      });
+      var hares = [hareBig, hareShy, hareBaby];
+
+      // Включаем мягкие лунные тени для плавного перехода в сумерках
+      moonLight.castShadow = true;
+      moonLight.shadow.mapSize.set(1024, 1024);
+      moonLight.shadow.camera.near = 2;
+      moonLight.shadow.camera.far = 85;
+      moonLight.shadow.camera.left = -14;
+      moonLight.shadow.camera.right = 14;
+      moonLight.shadow.camera.top = 14;
+      moonLight.shadow.camera.bottom = -14;
+      moonLight.shadow.bias = -0.0007;
+      moonLight.shadow.normalBias = 0.035;
+      scene.add(moonLight.target);
+      moonLight.target.position.set(0, 0.5, -0.5);
+
+      // ---------- Логика движения и поведения зайцев ----------
+      var SHELTER_HIDE = new THREE.Vector2(SHELTER_POS.x + 0.05, SHELTER_POS.z - 0.10);
+      var SHELTER_PEEK = new THREE.Vector2(SHELTER_POS.x - 1.32, SHELTER_POS.z + 1.22);
+      var SHELTER_PEEK_YAW = Math.atan2(-1.32, 1.22);
+
+      function isSpotClear(x, z, selfHare, ignoreShelter) {
+        if (Math.hypot(x, z) > 6.8 && !ignoreShelter) return false;
+        var pad = 0.42 * selfHare.scale;
+        for (var i = 0; i < obstacles.length; i++) {
+          var ob = obstacles[i];
+          if (ignoreShelter && ob.isShelter) continue;
+          if (Math.hypot(x - ob.x, z - ob.z) < ob.r + pad) return false;
+        }
+        for (var j = 0; j < hares.length; j++) {
+          var o = hares[j];
+          if (o === selfHare || o.state === 'hidden') continue;
+          var minD = 0.68 * (selfHare.scale + o.scale) * 0.5 + 0.35;
+          if (Math.hypot(x - o.root.position.x, z - o.root.position.z) < minD) return false;
+        }
+        return true;
+      }
+
+      function pushOutOfObstacles(pt, pad) {
+        for (var pass = 0; pass < 2; pass++) {
+          for (var i = 0; i < obstacles.length; i++) {
+            var ob = obstacles[i];
+            if (ob.isShelter) continue;
+            var dx = pt.x - ob.x, dz = pt.y - ob.z;
+            var d = Math.hypot(dx, dz);
+            var minR = ob.r + pad;
+            if (d < minR) {
+              if (d < 0.001) { dx = 1; dz = 0.5; d = Math.hypot(dx, dz); }
+              pt.x = ob.x + (dx / d) * minR;
+              pt.y = ob.z + (dz / d) * minR;
+            }
+          }
+        }
+        return pt;
+      }
+
+      function buildHopPath(sx, sz, ex, ez, stepLen, zigzag) {
+        // Обходим пень по красивой дуге, если он лежит рядом с линией пути
+        var pts = [new THREE.Vector2(sx, sz)];
+        var vx = ex - sx, vz = ez - sz;
+        var len = Math.hypot(vx, vz);
+        if (len > 2.2) {
+          var tProj = clamp(((STUMP_POS.x - sx) * vx + (STUMP_POS.z - sz) * vz) / (len * len), 0.1, 0.9);
+          var cx = sx + vx * tProj, cz = sz + vz * tProj;
+          var ds = Math.hypot(cx - STUMP_POS.x, cz - STUMP_POS.z);
+          if (ds < 1.85) {
+            // Обходим пень с более открытой передней или задней стороны
+            var side = (cz >= STUMP_POS.z - 0.15) ? 1 : -1;
+            var via = new THREE.Vector2(STUMP_POS.x + 0.65 * side, STUMP_POS.z + 1.48 * side);
+            pushOutOfObstacles(via, 0.45);
+            pts.push(via);
+          }
+        }
+        pts.push(new THREE.Vector2(ex, ez));
+
+        var curvePts = pts.map(function (p) { return new THREE.Vector3(p.x, 0, p.y); });
+        var curve = new THREE.CatmullRomCurve3(curvePts);
+        var totalLen = curve.getLength();
+        var hops = Math.max(2, Math.round(totalLen / stepLen));
+        var out = [];
+        for (var i = 1; i <= hops; i++) {
+          var u = i / hops;
+          var cp = curve.getPoint(u);
+          var wp = new THREE.Vector2(cp.x, cp.z);
+          if (i < hops) {
+            if (zigzag) {
+              var tan = curve.getTangent(u);
+              var alt = (i % 2 === 0 ? 1 : -1) * 0.24;
+              wp.x += -tan.z * alt;
+              wp.y += tan.x * alt;
+            }
+            pushOutOfObstacles(wp, 0.42);
+          }
+          out.push(wp);
+        }
+        return out;
+      }
+
+      function pickWanderTarget(h) {
+        var cx = h.root.position.x, cz = h.root.position.z;
+        for (var tries = 0; tries < 18; tries++) {
+          var dist = randRange(h.hopDistMin, h.hopDistMax);
+          var toHome = Math.atan2(h.home.x - cx, h.home.z - cz);
+          var fromHome = Math.hypot(cx - h.home.x, cz - h.home.z);
+          var ang = (fromHome > h.home.r * 0.78)
+            ? toHome + randRange(-0.9, 0.9)
+            : rand() * Math.PI * 2;
+          var nx = cx + Math.sin(ang) * dist;
+          var nz = cz + Math.cos(ang) * dist;
+          // Не даём уходить слишком далеко от своей зоны и слишком близко к камере
+          if (Math.hypot(nx - h.home.x, nz - h.home.z) > h.home.r + 0.35) continue;
+          if (nz > 3.8 || nz < -3.2) continue;
+          if (isSpotClear(nx, nz, h, false)) {
+            return new THREE.Vector2(nx, nz);
+          }
+        }
+        return null;
+      }
+
+      function beginHopTo(h, target, fast, isBinky) {
+        h.from.set(h.root.position.x, h.root.position.z);
+        h.to.copy(target);
+        var dx = h.to.x - h.from.x, dz = h.to.y - h.from.y;
+        var dist = Math.hypot(dx, dz);
+        h.binky = !!isBinky;
+        if (dist > 0.05) h.targetYaw = Math.atan2(dx, dz);
+        if (isBinky) {
+          h.curHopDur = 0.38;
+          h.curHopApex = h.hopHeight * 0.92;
+        } else if (fast) {
+          h.curHopDur = clamp(0.28 + dist * 0.065, 0.30, 0.40);
+          h.curHopApex = clamp(0.38 + dist * 0.14, 0.40, 0.62);
+        } else {
+          h.curHopDur = h.hopDur * clamp(0.82 + dist * 0.18, 0.85, 1.18);
+          h.curHopApex = h.hopHeight * clamp(0.75 + dist * 0.25, 0.78, 1.18);
+        }
+        var diff = Math.abs(((h.targetYaw - h.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (!fast && !isBinky && diff > 0.45) {
+          h.state = 'turn';
+          h.timer = 0;
+        } else {
+          h.state = 'crouch';
+          h.timer = 0;
+        }
+      }
+
+      function startleShyHare() {
+        var h = hareShy;
+        if (h.state === 'hidden' || h.fleeMode) return false;
+        h.fleeMode = true;
+        h.binky = false;
+        h.chainHops = 0;
+        if (h.state === 'peek') {
+          // Если выглядывал — ныряет обратно в куст одним-двумя быстрыми прыжками
+          h.waypoints = [SHELTER_HIDE.clone()];
+        } else {
+          h.waypoints = buildHopPath(h.root.position.x, h.root.position.z, SHELTER_HIDE.x, SHELTER_HIDE.y, 1.28, true);
+        }
+        h.startleBaseY = Math.max(0, h.root.position.y - getGroundY(h.root.position.x, h.root.position.z));
+        h.afterPath = 'hidden';
+        h.state = 'startle';
+        h.timer = 0;
+        h.sniffBurst = 2.2;
+        var first = h.waypoints[0];
+        h.targetYaw = Math.atan2(first.x - h.root.position.x, first.y - h.root.position.z);
+        audio.playRustle(0.65);
+        return true;
+      }
+
+      function callShyHareBack() {
+        var h = hareShy;
+        if (h.state !== 'hidden' && h.state !== 'peek') return;
+        h.fleeMode = false;
+        h.root.position.set(SHELTER_PEEK.x, getGroundY(SHELTER_PEEK.x, SHELTER_PEEK.y), SHELTER_PEEK.y);
+        h.root.rotation.y = SHELTER_PEEK_YAW;
+        var dest = new THREE.Vector2(h.home.x + randRange(-0.45, 0.45), h.home.z + randRange(-0.35, 0.45));
+        if (!isSpotClear(dest.x, dest.y, h, false)) dest.set(h.home.x, h.home.z);
+        h.waypoints = buildHopPath(SHELTER_PEEK.x, SHELTER_PEEK.y, dest.x, dest.y, 1.25, false);
+        h.afterPath = 'idle';
+        if (shelterBush) {
+          shelterBush.rustle = 0.7;
+          spawnLeafBurst(new THREE.Vector3(SHELTER_PEEK.x + 0.3, getGroundY(SHELTER_PEEK.x, SHELTER_PEEK.y) + 0.7, SHELTER_PEEK.y - 0.2), 6, 0.45, 1.1);
+        }
+        audio.playRustle(0.55);
+        beginHopTo(h, h.waypoints.shift(), false, false);
+        updateCallButtonVisibility();
+      }
+
+      function updateHare(h, dt, elapsed, idx) {
+        var bp = h.bodyPivot;
+        var sx = 1, sy = 1, sz = 1;
+        var pitch = 0, roll = 0, bodyY = 0;
+        var hindRot = 0, frontRot = 0;
+        var earBack = h.earBaseBack;
+        var earSpread = h.earBaseSpread;
+        var eyeWide = 1.0;
+
+        h.timer += dt;
+
+        if (h.state === 'idle') {
+          var breath = Math.sin(elapsed * (2.6 + idx * 0.45) + h.phase);
+          sy = 1.0 + breath * 0.022;
+          sx = 1.0 - breath * 0.014;
+          sz = 1.0 + breath * 0.012;
+          h.root.position.y = getGroundY(h.root.position.x, h.root.position.z);
+
+          if (h.timer >= 0) {
+            // Очередной прыжок
+            var next = null;
+            if (h.waypoints.length > 0) {
+              next = h.waypoints.shift();
+              beginHopTo(h, next, h.fleeMode, false);
+            } else {
+              next = pickWanderTarget(h);
+              if (next) {
+                if (h.chainHops <= 0 && rand() < 0.38) h.chainHops = 1;
+                beginHopTo(h, next, false, false);
+              } else {
+                h.timer = -randRange(1.0, 2.0);
+              }
+            }
+          }
+        } else if (h.state === 'startle') {
+          var sd = 0.28;
+          var su = clamp(h.timer / sd, 0, 1);
+          var pop = Math.sin(su * Math.PI);
+          bodyY = pop * 0.22 + (h.startleBaseY || 0) * (1.0 - su);
+          sy = 1.0 + pop * 0.20;
+          sx = sz = 1.0 - pop * 0.09;
+          earBack = 0.14; // Уши торчком!
+          earSpread = 0.08;
+          eyeWide = 1.24;
+          frontRot = -pop * 0.45;
+          h.root.rotation.y = lerpAngle(h.root.rotation.y, h.targetYaw, 1.0 - Math.exp(-14 * dt));
+          h.root.position.y = getGroundY(h.root.position.x, h.root.position.z);
+          if (su >= 1) {
+            if (h.waypoints.length > 0) {
+              beginHopTo(h, h.waypoints.shift(), true, false);
+            } else {
+              h.fleeMode = false;
+              h.state = 'idle';
+              h.timer = -2.0;
+            }
+          }
+        } else if (h.state === 'turn') {
+          h.root.rotation.y = lerpAngle(h.root.rotation.y, h.targetYaw, 1.0 - Math.exp(-8.5 * dt));
+          var rem = Math.abs(((h.targetYaw - h.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+          bodyY = Math.abs(Math.sin(h.timer * 14)) * 0.03;
+          if (rem < 0.14 || h.timer > 0.55) {
+            h.state = 'crouch';
+            h.timer = 0;
+          }
+        } else if (h.state === 'crouch') {
+          var cd = h.fleeMode ? 0.065 : 0.15;
+          var cu = clamp(h.timer / cd, 0, 1);
+          var easeC = Math.sin(cu * Math.PI * 0.5);
+          sy = lerp(1.0, h.fleeMode ? 0.80 : 0.83, easeC);
+          sx = sz = lerp(1.0, 1.09, easeC);
+          pitch = easeC * 0.10;
+          earBack = lerp(h.earBaseBack, h.fleeMode ? -0.95 : -0.48, easeC);
+          h.root.rotation.y = lerpAngle(h.root.rotation.y, h.targetYaw, 1.0 - Math.exp(-16 * dt));
+          if (cu >= 1) {
+            h.state = 'air';
+            h.timer = 0;
+          }
+        } else if (h.state === 'air') {
+          var u = clamp(h.timer / h.curHopDur, 0, 1);
+          // Плавное продвижение вперёд и естественная параболическая дуга прыжка
+          var hu = lerp(u, smoothstep(0, 1, u), 0.18);
+          var x = lerp(h.from.x, h.to.x, hu);
+          var z = lerp(h.from.y, h.to.y, hu);
+          var y0 = getGroundY(h.from.x, h.from.y);
+          var y1 = getGroundY(h.to.x, h.to.y);
+          var yGround = getGroundY(x, z);
+          var arc = 4.0 * h.curHopApex * u * (1.0 - u);
+          var y = Math.max(yGround, lerp(y0, y1, hu) + arc);
+          h.root.position.set(x, y, z);
+          h.root.rotation.y = lerpAngle(h.root.rotation.y, h.targetYaw, 1.0 - Math.exp(-14 * dt));
+
+          // Наклон корпуса по касательной к дуге: носом вверх при взлёте, мягко вниз перед посадкой
+          var slope = 1.0 - 2.0 * u; // +1 взлёт, -1 посадка
+          pitch = -slope * (h.fleeMode ? 0.36 : 0.30);
+          if (h.binky) roll = Math.sin(u * Math.PI * 2) * 0.24;
+
+          var stretch = Math.sin(u * Math.PI);
+          sz = 1.0 + (h.fleeMode ? 0.18 : 0.12) * (0.4 + 0.6 * Math.abs(slope));
+          sy = 1.0 + 0.10 * stretch - 0.04 * (1.0 - stretch);
+          sx = 1.0 - 0.06 * stretch;
+
+          // Движение лап: толчок задними назад, затем подтягивание вперёд; передние тянутся вперёд
+          hindRot = (u < 0.45)
+            ? Math.sin((u / 0.45) * Math.PI * 0.5) * 0.78
+            : lerp(0.78, -0.28, (u - 0.45) / 0.55);
+          frontRot = (u < 0.5)
+            ? -0.58 * Math.sin((u / 0.5) * Math.PI * 0.5)
+            : lerp(-0.58, -0.32, (u - 0.5) / 0.5);
+
+          earBack = h.fleeMode ? (-0.98 - 0.15 * stretch) : (h.earBaseBack - 0.46 * stretch);
+          earSpread = h.fleeMode ? 0.10 : h.earBaseSpread + 0.08 * stretch;
+
+          if (u >= 1) {
+            h.root.position.set(h.to.x, y1, h.to.y);
+            h.state = 'land';
+            h.timer = 0;
+            h.earBounce = h.fleeMode ? 0.25 : 0.42;
+            // Если робкий заяц добежал до укромного куста
+            if (h.waypoints.length === 0 && h.afterPath === 'hidden') {
+              h.state = 'hidden';
+              h.fleeMode = false;
+              h.afterPath = 'idle';
+              h.timer = 0;
+              h.hiddenTremble = 1.4;
+              if (shelterBush) {
+                shelterBush.rustle = 1.05;
+                spawnLeafBurst(
+                  new THREE.Vector3(SHELTER_POS.x - 0.4, getGroundY(SHELTER_POS.x, SHELTER_POS.z) + 0.9, SHELTER_POS.z + 0.4),
+                  14, 0.75, 1.9
+                );
+              }
+              audio.playRustle(1.0);
+              onShyHareHid();
+            }
+          }
+        } else if (h.state === 'land') {
+          var ld = h.fleeMode ? 0.075 : 0.25;
+          var lu = clamp(h.timer / ld, 0, 1);
+          // Мягкое пружинящее приземление с затуханием
+          var damp = Math.sin(lu * Math.PI) * Math.exp(-lu * 1.6);
+          var rebound = (lu > 0.55) ? Math.sin(((lu - 0.55) / 0.45) * Math.PI) * 0.035 : 0;
+          var sq = h.fleeMode ? 0.22 : 0.24;
+          sy = 1.0 - damp * sq + rebound;
+          sx = sz = 1.0 + damp * (sq * 0.52) - rebound * 0.5;
+          pitch = damp * 0.14;
+          frontRot = -damp * 0.18;
+          earBack = h.fleeMode ? -0.9 : (h.earBaseBack + damp * 0.34);
+
+          if (lu >= 1) {
+            h.binky = false;
+            if (h.waypoints.length > 0) {
+              if (h.fleeMode) {
+                beginHopTo(h, h.waypoints.shift(), true, false);
+              } else {
+                h.state = 'idle';
+                h.timer = -randRange(0.22, 0.48);
+              }
+            } else if (h.chainHops > 0) {
+              h.chainHops--;
+              h.state = 'idle';
+              h.timer = -randRange(0.28, 0.55);
+            } else {
+              h.fleeMode = false;
+              h.state = 'idle';
+              h.timer = -randRange(h.pauseMin, h.pauseMax);
+            }
+          }
+        } else if (h.state === 'hidden') {
+          h.root.position.set(SHELTER_HIDE.x, getGroundY(SHELTER_HIDE.x, SHELTER_HIDE.y), SHELTER_HIDE.y);
+          h.root.rotation.y = SHELTER_PEEK_YAW;
+          sx = sz = 0.78; sy = 0.65;
+          earBack = -1.18;
+          h.hiddenTremble -= dt;
+          if (h.hiddenTremble <= 0) {
+            h.hiddenTremble = randRange(1.8, 3.0);
+            if (shelterBush) shelterBush.rustle = Math.max(shelterBush.rustle, 0.32);
+          }
+          if (h.timer > 5.8) {
+            h.state = 'peek';
+            h.timer = 0;
+            if (shelterBush) shelterBush.rustle = Math.max(shelterBush.rustle, 0.45);
+            audio.playRustle(0.35);
+          }
+        } else if (h.state === 'peek') {
+          // Осторожно выглядывает из-под края куста и оглядывается
+          var pu = smoothstep(0, 1.1, h.timer);
+          var px = lerp(SHELTER_HIDE.x, SHELTER_PEEK.x, pu);
+          var pz = lerp(SHELTER_HIDE.y, SHELTER_PEEK.y, pu);
+          h.root.position.set(px, getGroundY(px, pz), pz);
+          h.root.rotation.y = SHELTER_PEEK_YAW;
+          sy = lerp(0.75, 0.96, pu);
+          sx = sz = lerp(0.85, 1.0, pu);
+          earBack = lerp(-0.9, 0.06, pu);
+          earSpread = 0.14;
+          h.sniffBurst = Math.max(h.sniffBurst, 0.5);
+          if (h.timer > 7.5) {
+            callShyHareBack();
+          }
+        }
+
+        bp.position.y = bodyY;
+        bp.scale.set(sx, sy, sz);
+        bp.rotation.set(pitch, 0, roll);
+        h.hindL.rotation.x = hindRot;
+        h.hindR.rotation.x = hindRot;
+        h.frontL.rotation.x = frontRot;
+        h.frontR.rotation.x = frontRot;
+
+        // Повороты головы (в покое и при выглядывании — любопытно осматривается)
+        h.headTimer -= dt;
+        if (h.state === 'air' || h.state === 'crouch' || h.state === 'startle') {
+          h.headTargetYaw = 0;
+          h.headTargetPitch = h.state === 'startle' ? -0.15 : -pitch * 0.45;
+          h.headTargetRoll = 0;
+        } else if (h.headTimer <= 0) {
+          if (h.state === 'peek') {
+            h.headTimer = randRange(0.9, 1.6);
+            h.headTargetYaw = randRange(-0.55, 0.55);
+            h.headTargetPitch = randRange(-0.08, 0.08);
+            h.headTargetRoll = randRange(-0.08, 0.08);
+          } else {
+            h.headTimer = randRange(1.6, 3.6);
+            var rPick = rand();
+            if (rPick < 0.28) {
+              // Наклоняется понюхать траву
+              h.headTargetYaw = randRange(-0.28, 0.28);
+              h.headTargetPitch = randRange(0.24, 0.38);
+              h.headTargetRoll = randRange(-0.06, 0.06);
+              h.sniffBurst = 1.4;
+            } else if (rPick < 0.82) {
+              h.headTargetYaw = randRange(-0.58, 0.58);
+              h.headTargetPitch = randRange(-0.14, 0.10);
+              h.headTargetRoll = randRange(-0.12, 0.12);
+            } else {
+              h.headTargetYaw = 0; h.headTargetPitch = 0; h.headTargetRoll = 0;
+            }
+          }
+        }
+        var hs = 1.0 - Math.exp(-5.2 * dt);
+        h.headYaw = lerp(h.headYaw, h.headTargetYaw, hs);
+        h.headPitch = lerp(h.headPitch, h.headTargetPitch, hs);
+        h.headRoll = lerp(h.headRoll, h.headTargetRoll, hs);
+        h.headPivot.rotation.set(h.headPitch, h.headYaw, h.headRoll);
+
+        // Шевеление и подёргивание ушей
+        h.earTimer -= dt;
+        if (h.earTimer <= 0) {
+          h.earTimer = randRange(1.2, 3.2);
+          if (rand() < 0.5) h.earFlickL = 1.0; else h.earFlickR = 1.0;
+          if (rand() < 0.25) { h.earFlickL = 0.85; h.earFlickR = 0.85; }
+        }
+        h.earFlickL = Math.max(0, h.earFlickL - dt * 3.8);
+        h.earFlickR = Math.max(0, h.earFlickR - dt * 3.8);
+        h.earBounce = Math.max(0, h.earBounce - dt * 2.8);
+        var flL = Math.sin(h.earFlickL * Math.PI * 3.0) * h.earFlickL * 0.24;
+        var flR = Math.sin(h.earFlickR * Math.PI * 3.0) * h.earFlickR * 0.24;
+        var swayL = Math.sin(elapsed * 1.35 + h.phase) * 0.08;
+        var swayR = Math.sin(elapsed * 1.15 + h.phase + 1.9) * 0.08;
+        var bnc = Math.sin(h.earBounce * Math.PI * 2.5) * h.earBounce * 0.35;
+        var eRate = 1.0 - Math.exp(-10 * dt);
+        h.earL.rotation.x = lerp(h.earL.rotation.x, earBack + swayL + bnc, eRate);
+        h.earR.rotation.x = lerp(h.earR.rotation.x, earBack + swayR + bnc, eRate);
+        h.earL.rotation.z = lerp(h.earL.rotation.z, -(earSpread + flL + Math.max(0, swayL) * 0.4), eRate);
+        h.earR.rotation.z = lerp(h.earR.rotation.z, +(earSpread + flR + Math.max(0, swayR) * 0.4), eRate);
+        h.earL.rotation.y = Math.sin(elapsed * 0.9 + h.phase) * 0.16 + flL * 0.8;
+        h.earR.rotation.y = -Math.sin(elapsed * 1.05 + h.phase + 1.1) * 0.16 - flR * 0.8;
+
+        // Подёргивание носа (сериями, как у настоящих зайцев)
+        h.sniffTimer -= dt;
+        if (h.sniffTimer <= 0) {
+          h.sniffTimer = randRange(1.4, 3.0);
+          h.sniffBurst = randRange(0.7, 1.5);
+        }
+        h.sniffBurst = Math.max(0, h.sniffBurst - dt);
+        var sniffAmp = h.sniffBurst > 0 ? 1.0 : 0.22;
+        var tw = Math.sin(elapsed * (h.sniffBurst > 0 ? 17.5 : 6.0) + h.phase * 2.0);
+        var twPos = Math.max(0, tw) * sniffAmp;
+        h.nosePivot.position.y = 0.024 + twPos * 0.014;
+        h.nosePivot.rotation.x = -twPos * 0.28;
+        h.nosePivot.scale.set(1.0 + twPos * 0.12, 1.0 - twPos * 0.14, 1.0 + twPos * 0.10);
+
+        // Лёгкое повиливание хвостиком
+        h.tail.rotation.y = Math.sin(elapsed * 5.0 + h.phase) * (h.state === 'air' ? 0.18 : 0.06);
+
+        // Моргание
+        h.blinkTimer -= dt;
+        if (h.blinkTimer <= 0) {
+          h.blinkTimer = randRange(2.6, 5.6);
+          h.blinkVal = 1.0;
+        }
+        h.blinkVal = Math.max(0, h.blinkVal - dt * 6.5);
+        var eyScale = (1.0 - Math.sin(h.blinkVal * Math.PI) * 0.88) * eyeWide;
+        h.eyes[0].scale.set(1, eyScale, 1);
+        h.eyes[1].scale.set(1, eyScale, 1);
+
+        // Передаём позицию в шейдер травы для мягкого расступания
+        hareUniforms[idx].set(h.root.position.x, h.root.position.y, h.root.position.z, 0.52 * h.scale);
+      }
+
+      // Стартовые паузы (отрицательный таймер отсчитывает время до первого прыжка)
+      hareBig.timer = -2.2;
+      hareShy.timer = -1.3;
+      hareBaby.timer = -0.8;
+
+      // ---------- Система времени суток (День → Закат → Сумерки) ----------
+      function col(hex) { return new THREE.Color(hex); }
+      var TOD_KEYS = [
+        { // 0.00 — Ясный день
+          t: 0.0,
+          skyTop: col(0x2f7dd4), skyMid: col(0x7ec2f0), skyHor: col(0xe2f3f8), skyGnd: col(0x699152),
+          sunGlow: col(0xfff1c4), glowStr: 0.68, sunsetBand: 0.0,
+          sunDisc: col(0xfffbe6), sunHalo: col(0xffe7a6), haloOp: 0.82, haloScale: 40,
+          sunCol: col(0xfff2d6), sunInt: 1.48,
+          hemiSky: col(0xc0e4ff), hemiGnd: col(0x5d8240), hemiInt: 0.86,
+          fillCol: col(0xe3f1ff), fillInt: 0.56,
+          moonInt: 0.0, moonOp: 0.0,
+          fogCol: col(0xd2ebf4), fogDen: 0.0076,
+          cloudCol: col(0xffffff), cloudEm: col(0xd6e9fa), cloudEmInt: 0.34,
+          grassAmb: 0.78, grassSun: 1.25, grassShad: 0.50,
+          stars: 0.0, pollen: 0.55, fireflies: 0.0, exposure: 1.04
+        },
+        { // 0.30 — Тёплый предзакатный час
+          t: 0.30,
+          skyTop: col(0x3a74c2), skyMid: col(0x98bde2), skyHor: col(0xfbe2be), skyGnd: col(0x6e8549),
+          sunGlow: col(0xffcf82), glowStr: 0.88, sunsetBand: 0.35,
+          sunDisc: col(0xfff0c2), sunHalo: col(0xffc978), haloOp: 0.90, haloScale: 48,
+          sunCol: col(0xffd79e), sunInt: 1.46,
+          hemiSky: col(0xd9dcf5), hemiGnd: col(0x667038), hemiInt: 0.78,
+          fillCol: col(0xffe8cc), fillInt: 0.48,
+          moonInt: 0.0, moonOp: 0.0,
+          fogCol: col(0xedd9be), fogDen: 0.0086,
+          cloudCol: col(0xfff2e0), cloudEm: col(0xf2c89e), cloudEmInt: 0.30,
+          grassAmb: 0.68, grassSun: 1.32, grassShad: 0.55,
+          stars: 0.0, pollen: 0.72, fireflies: 0.0, exposure: 1.05
+        },
+        { // 0.55 — Закат
+          t: 0.55,
+          skyTop: col(0x2c3878), skyMid: col(0xb85a73), skyHor: col(0xff9c5e), skyGnd: col(0x4f4338),
+          sunGlow: col(0xff8442), glowStr: 1.22, sunsetBand: 1.05,
+          sunDisc: col(0xffc278), sunHalo: col(0xff7e3d), haloOp: 1.0, haloScale: 62,
+          sunCol: col(0xff9552), sunInt: 1.36,
+          hemiSky: col(0xe69898), hemiGnd: col(0x474532), hemiInt: 0.62,
+          fillCol: col(0xf0b4a8), fillInt: 0.38,
+          moonInt: 0.08, moonOp: 0.18,
+          fogCol: col(0xe29274), fogDen: 0.0102,
+          cloudCol: col(0xffb58a), cloudEm: col(0xc45c62), cloudEmInt: 0.36,
+          grassAmb: 0.52, grassSun: 1.35, grassShad: 0.60,
+          stars: 0.12, pollen: 0.68, fireflies: 0.18, exposure: 1.02
+        },
+        { // 0.78 — Поздний закат / начало сумерек
+          t: 0.78,
+          skyTop: col(0x161f4d), skyMid: col(0x4a3970), skyHor: col(0xb85d68), skyGnd: col(0x222638),
+          sunGlow: col(0xe8684e), glowStr: 0.72, sunsetBand: 0.68,
+          sunDisc: col(0xff8c5a), sunHalo: col(0xe85a42), haloOp: 0.55, haloScale: 52,
+          sunCol: col(0xe87354), sunInt: 0.38,
+          hemiSky: col(0x7d82bd), hemiGnd: col(0x263233), hemiInt: 0.56,
+          fillCol: col(0x9ea8e0), fillInt: 0.34,
+          moonInt: 0.42, moonOp: 0.78,
+          fogCol: col(0x5c4768), fogDen: 0.0108,
+          cloudCol: col(0x8c6d8e), cloudEm: col(0x4c375e), cloudEmInt: 0.30,
+          grassAmb: 0.46, grassSun: 0.52, grassShad: 0.34,
+          stars: 0.62, pollen: 0.18, fireflies: 0.72, exposure: 0.98
+        },
+        { // 1.00 — Сумерки
+          t: 1.0,
+          skyTop: col(0x0c1333), skyMid: col(0x1e2c61), skyHor: col(0x454e82), skyGnd: col(0x121b2b),
+          sunGlow: col(0x6e5b8f), glowStr: 0.25, sunsetBand: 0.18,
+          sunDisc: col(0xd96b52), sunHalo: col(0x8a4b68), haloOp: 0.0, haloScale: 30,
+          sunCol: col(0x8a6d8f), sunInt: 0.0,
+          hemiSky: col(0x6f8cd6), hemiGnd: col(0x1f3033), hemiInt: 0.58,
+          fillCol: col(0x8ea8e8), fillInt: 0.36,
+          moonInt: 0.72, moonOp: 1.0,
+          fogCol: col(0x2b3661), fogDen: 0.0105,
+          cloudCol: col(0x556496), cloudEm: col(0x242f59), cloudEmInt: 0.32,
+          grassAmb: 0.48, grassSun: 0.34, grassShad: 0.22,
+          stars: 1.0, pollen: 0.0, fireflies: 1.0, exposure: 0.96
+        }
+      ];
+
+      var tmpSunDir = new THREE.Vector3();
+      var tmpLightDir = new THREE.Vector3();
+      var tmpMoonDir = new THREE.Vector3();
+      var lastMood = 'day';
+      var presetBtns = Array.prototype.slice.call(document.querySelectorAll('.time-preset'));
+
+      function applyTimeOfDay(t) {
+        t = clamp(t, 0, 1);
+        var a = TOD_KEYS[0], b = TOD_KEYS[TOD_KEYS.length - 1], f = 0;
+        for (var i = 0; i < TOD_KEYS.length - 1; i++) {
+          if (t >= TOD_KEYS[i].t && t <= TOD_KEYS[i + 1].t) {
+            a = TOD_KEYS[i]; b = TOD_KEYS[i + 1];
+            f = smoothstep(a.t, b.t, t);
+            break;
+          }
+        }
+
+        // Дуга солнца: днём высоко справа в кадре, на закате садится в долину между холмами, в сумерках уходит за горизонт
+        var az = THREE.MathUtils.degToRad(lerp(20.5, -5.0, t));
+        var visElevDeg = t < 0.55
+          ? lerp(18.5, 5.2, smoothstep(0.0, 0.55, t))
+          : lerp(5.2, -9.5, (t - 0.55) / 0.45);
+        var visElev = THREE.MathUtils.degToRad(visElevDeg);
+        tmpSunDir.set(
+          Math.sin(az) * Math.cos(visElev),
+          Math.sin(visElev),
+          -Math.cos(az) * Math.cos(visElev)
+        ).normalize();
+
+        sunGroup.position.copy(tmpSunDir).multiplyScalar(150);
+        sunGroup.visible = visElevDeg > -5.5;
+        sunDiscMat.color.copy(a.sunDisc).lerp(b.sunDisc, f);
+        sunHaloMat.color.copy(a.sunHalo).lerp(b.sunHalo, f);
+        sunHaloMat.opacity = lerp(a.haloOp, b.haloOp, f);
+        var hs = lerp(a.haloScale, b.haloScale, f);
+        sunHalo.scale.set(hs, hs, 1);
+
+        // Положение основного теневого света (чуть выше днём для естественных компактных теней, длинные тени на закате)
+        var lightElevDeg = t < 0.55
+          ? lerp(38.0, 9.5, smoothstep(0.0, 0.55, t))
+          : lerp(9.5, 4.2, clamp((t - 0.55) / 0.30, 0, 1));
+        var lightElev = THREE.MathUtils.degToRad(lightElevDeg);
+        var lightAz = THREE.MathUtils.degToRad(lerp(32.0, -4.0, t));
+        tmpLightDir.set(
+          Math.sin(lightAz) * Math.cos(lightElev),
+          Math.sin(lightElev),
+          -Math.cos(lightAz) * Math.cos(lightElev)
+        ).normalize();
+        sunLight.position.copy(tmpLightDir).multiplyScalar(36);
+        sunLight.color.copy(a.sunCol).lerp(b.sunCol, f);
+        sunLight.intensity = lerp(a.sunInt, b.sunInt, f);
+
+        // Вечерний месяц и мягкий лунный свет
+        var moonAz = THREE.MathUtils.degToRad(lerp(28, 19, t));
+        var moonElev = THREE.MathUtils.degToRad(lerp(7, 16.5, smoothstep(0.45, 1.0, t)));
+        tmpMoonDir.set(
+          Math.sin(moonAz) * Math.cos(moonElev),
+          Math.sin(moonElev),
+          -Math.cos(moonAz) * Math.cos(moonElev)
+        ).normalize();
+        moonGroup.position.copy(tmpMoonDir).multiplyScalar(145);
+        moonMat.opacity = lerp(a.moonOp, b.moonOp, f);
+        moonGroup.visible = moonMat.opacity > 0.02;
+        moonLight.position.set(tmpMoonDir.x * 30, Math.max(12, tmpMoonDir.y * 42), tmpMoonDir.z * 30);
+        moonLight.intensity = lerp(a.moonInt, b.moonInt, f);
+
+        // Небо
+        skyUniforms.uTopColor.value.copy(a.skyTop).lerp(b.skyTop, f);
+        skyUniforms.uMidColor.value.copy(a.skyMid).lerp(b.skyMid, f);
+        skyUniforms.uHorizonColor.value.copy(a.skyHor).lerp(b.skyHor, f);
+        skyUniforms.uGroundColor.value.copy(a.skyGnd).lerp(b.skyGnd, f);
+        skyUniforms.uSunDir.value.copy(tmpSunDir);
+        skyUniforms.uSunGlowColor.value.copy(a.sunGlow).lerp(b.sunGlow, f);
+        skyUniforms.uSunGlowStrength.value = lerp(a.glowStr, b.glowStr, f);
+        skyUniforms.uSunsetBand.value = lerp(a.sunsetBand, b.sunsetBand, f);
+
+        // Свет, туман, облака
+        hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, f);
+        hemiLight.groundColor.copy(a.hemiGnd).lerp(b.hemiGnd, f);
+        hemiLight.intensity = lerp(a.hemiInt, b.hemiInt, f);
+        fillLight.color.copy(a.fillCol).lerp(b.fillCol, f);
+        fillLight.intensity = lerp(a.fillInt, b.fillInt, f);
+
+        fog.color.copy(a.fogCol).lerp(b.fogCol, f);
+        fog.density = lerp(a.fogDen, b.fogDen, f);
+
+        cloudMat.color.copy(a.cloudCol).lerp(b.cloudCol, f);
+        cloudMat.emissive.copy(a.cloudEm).lerp(b.cloudEm, f);
+        cloudMat.emissiveIntensity = lerp(a.cloudEmInt, b.cloudEmInt, f);
+
+        // Трава: плавный переход от солнечного света к прохладному лунному
+        var moonMix = smoothstep(0.68, 0.96, t);
+        grassUniforms.uSunDir.value.copy(tmpLightDir).lerp(tmpMoonDir, moonMix).normalize();
+        grassUniforms.uSunColor.value.copy(sunLight.color).lerp(moonLight.color, moonMix);
+        grassUniforms.uSunIntensity.value = lerp(a.grassSun, b.grassSun, f);
+        grassUniforms.uSkyColor.value.copy(hemiLight.color);
+        grassUniforms.uGroundColor.value.copy(hemiLight.groundColor);
+        grassUniforms.uAmbientStrength.value = lerp(a.grassAmb, b.grassAmb, f);
+        grassUniforms.uShadowStrength.value = lerp(a.grassShad, b.grassShad, f);
+        grassUniforms.uFogColor.value.copy(fog.color);
+        grassUniforms.uFogDensity.value = fog.density;
+
+        // Звёзды, пыльца, светлячки, экспозиция
+        starUniforms.uOpacity.value = lerp(a.stars, b.stars, f);
+        stars.visible = starUniforms.uOpacity.value > 0.01;
+        pollenMat.opacity = lerp(a.pollen, b.pollen, f);
+        pollen.visible = pollenMat.opacity > 0.01;
+        ffUniforms.uOpacity.value = lerp(a.fireflies, b.fireflies, f);
+        fireflies.visible = ffUniforms.uOpacity.value > 0.01;
+        fireflyLight.intensity = ffUniforms.uOpacity.value * 0.48;
+        renderer.toneMappingExposure = lerp(a.exposure, b.exposure, f);
+
+        // Настроение интерфейса
+        var mood = t < 0.36 ? 'day' : (t < 0.74 ? 'sunset' : 'twilight');
+        if (mood !== lastMood) {
+          lastMood = mood;
+          document.body.setAttribute('data-mood', mood);
+        }
+        var activeIdx = t < 0.28 ? 0 : (t < 0.76 ? 1 : 2);
+        presetBtns.forEach(function (btn, idx) {
+          btn.classList.toggle('active', idx === activeIdx);
+        });
+      }
+
+      // ---------- UI: слайдер, цитаты, кнопки ----------
+      var slider = document.getElementById('time-slider');
+      var targetTod = 0.0;
+      var currentTod = 0.0;
+      var todSpeed = 12;
+
+      slider.addEventListener('input', function () {
+        targetTod = parseFloat(slider.value);
+        todSpeed = 16;
+      });
+      presetBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          targetTod = parseFloat(btn.getAttribute('data-time'));
+          slider.value = String(targetTod);
+          todSpeed = 4.2;
+        });
+      });
+
+      var quoteCard = document.getElementById('quote-card');
+      var quoteLabel = document.getElementById('quote-label');
+      var quoteBadge = document.getElementById('quote-badge');
+      var quoteText = document.getElementById('quote-text');
+      var quoteAuthor = document.getElementById('quote-author');
+      var quoteFooter = document.getElementById('quote-footer');
+      var quoteClose = document.getElementById('quote-close');
+      var btnCallHare = document.getElementById('btn-call-hare');
+      var hoverTip = document.getElementById('hover-tip');
+      var hudHint = document.getElementById('hud-hint');
+      var activeQuoteKey = null;
+
+      function updateCallButtonVisibility() {
+        var hiding = (hareShy.state === 'hidden' || hareShy.state === 'peek');
+        var relevant = (activeQuoteKey === 'hareShy' || activeQuoteKey === 'shelterHiding' || activeQuoteKey === 'shelter');
+        var showBtn = hiding && relevant;
+        btnCallHare.classList.toggle('visible', showBtn);
+        quoteFooter.style.display = (showBtn || quoteAuthor.textContent) ? 'flex' : 'none';
+      }
+
+      function onShyHareHid() {
+        if (quoteCard.classList.contains('visible') && activeQuoteKey === 'hareShy') {
+          quoteBadge.textContent = 'Спрятался в кустах';
+          quoteBadge.classList.add('visible');
+          updateCallButtonVisibility();
+        }
+      }
+
+      function showQuote(key, badgeText) {
+        var entry = QUOTES[key];
+        if (!entry) return;
+        var idx = quoteIndices[key] || 0;
+        var item = entry.items[idx % entry.items.length];
+        quoteIndices[key] = idx + 1;
+        activeQuoteKey = key;
+
+        quoteLabel.textContent = entry.label;
+        quoteText.textContent = '«' + item.text + '»';
+        quoteAuthor.textContent = item.author ? '— ' + item.author : '';
+        if (badgeText) {
+          quoteBadge.textContent = badgeText;
+          quoteBadge.classList.add('visible');
+        } else {
+          quoteBadge.classList.remove('visible');
+        }
+        updateCallButtonVisibility();
+        quoteCard.classList.add('visible');
+        hudHint.classList.add('dimmed');
+      }
+
+      function hideQuote() {
+        quoteCard.classList.remove('visible');
+        activeQuoteKey = null;
+      }
+
+      quoteClose.addEventListener('click', hideQuote);
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') hideQuote();
+      });
+      btnCallHare.addEventListener('click', function () {
+        callShyHareBack();
+        quoteBadge.textContent = 'Возвращается на поляну';
+        quoteBadge.classList.add('visible');
+        audio.playChime(1.25);
+      });
+
+      // Сброс камеры
+      var camResetting = false;
+      document.getElementById('btn-reset').addEventListener('click', function () {
+        camResetting = true;
+      });
+      controls.addEventListener('start', function () {
+        camResetting = false;
+      });
+
+      // Кнопка звука
+      var btnAudio = document.getElementById('btn-audio');
+      var iconOff = document.getElementById('icon-sound-off');
+      var iconOn = document.getElementById('icon-sound-on');
+      btnAudio.addEventListener('click', function () {
+        var on = audio.toggle();
+        btnAudio.classList.toggle('is-active', on);
+        btnAudio.setAttribute('aria-pressed', on ? 'true' : 'false');
+        iconOff.style.display = on ? 'none' : 'block';
+        iconOn.style.display = on ? 'block' : 'none';
+      });
+
+      // ---------- Raycasting: наведение и клик ----------
+      var raycaster = new THREE.Raycaster();
+      var pointer = new THREE.Vector2();
+      var downPos = { x: 0, y: 0, t: 0 };
+      var elapsedTime = 0;
+
+      function pickAt(clientX, clientY) {
+        var rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        var hits = raycaster.intersectObjects(pickables, false);
+        var groundHit = null;
+        for (var i = 0; i < hits.length; i++) {
+          var h = hits[i];
+          var info = h.object.userData.pick;
+          if (!info) continue;
+          if (info.key === 'moon' && (!moonGroup.visible || moonMat.opacity < 0.25)) continue;
+          if (info.key === 'sun' && !sunGroup.visible) continue;
+          if (info.hareId === 'shy' && hareShy.state === 'hidden') continue;
+          if (info.isGround) {
+            if (!groundHit) groundHit = h;
+            continue;
+          }
+          // Не позволяем кликать сквозь землю по далёким объектам (например, солнцу за холмом)
+          if (groundHit && h.distance > groundHit.distance + 0.6) continue;
+          return h;
+        }
+        return groundHit;
+      }
+
+      function handlePick(hit) {
+        if (!hit) return;
+        var info = hit.object.userData.pick;
+        var key = info.key;
+
+        if (key === 'hareShy') {
+          var fled = startleShyHare();
+          showQuote('hareShy', fled || hareShy.fleeMode ? 'Испугался и убегает в кусты!' : '');
+          audio.playChime(1.35);
+        } else if (key === 'hareBig' || key === 'hareBaby') {
+          var hr = key === 'hareBig' ? hareBig : hareBaby;
+          if (hr.state === 'idle') {
+            hr.targetYaw = Math.atan2(camera.position.x - hr.root.position.x, camera.position.z - hr.root.position.z);
+            beginHopTo(hr, new THREE.Vector2(hr.root.position.x, hr.root.position.z), false, true);
+          }
+          hr.earFlickL = 1.0; hr.earFlickR = 1.0; hr.sniffBurst = 1.6;
+          showQuote(key);
+          audio.playChime(key === 'hareBaby' ? 1.4 : 0.92);
+        } else if (key === 'tree') {
+          treeShake = 1.0;
+          spawnLeafBurst(new THREE.Vector3(TREE_POS.x + 0.3, treeBaseY + 4.4, TREE_POS.z + 0.6), 12, 1.9, 0.5);
+          audio.playRustle(0.8);
+          audio.playChime(0.85);
+          showQuote('tree');
+        } else if (key === 'shelter' || key === 'bush') {
+          var b = bushes[info.bushIndex];
+          if (b) {
+            b.rustle = 0.9;
+            spawnLeafBurst(new THREE.Vector3(b.spec.x, getGroundY(b.spec.x, b.spec.z) + 0.85 * b.spec.s, b.spec.z), 8, 0.65 * b.spec.s, 1.4);
+          }
+          audio.playRustle(0.75);
+          if (key === 'shelter' && (hareShy.state === 'hidden' || hareShy.state === 'peek')) {
+            showQuote('shelterHiding', 'Здесь прячется заяц');
+          } else {
+            showQuote(key);
+          }
+        } else if (key === 'daisy' || key === 'tulip') {
+          var cl = flowerClumps[info.clumpIdx];
+          if (cl) cl.bounce = 1.0;
+          audio.playChime(key === 'daisy' ? 1.18 : 1.08);
+          showQuote(key);
+        } else if (key === 'butterfly') {
+          var bf = butterflies[info.bfIdx];
+          if (bf) bf.boost = 1.0;
+          audio.playChime(1.5);
+          showQuote('butterfly');
+        } else if (key === 'meadow') {
+          if (Math.hypot(hit.point.x, hit.point.z) < 24) {
+            grassUniforms.uRipple.value.set(hit.point.x, hit.point.z, elapsedTime, 1.0);
+            clickRing.position.set(hit.point.x, hit.point.y + 0.05, hit.point.z);
+            clickRing.visible = true;
+            ringAge = 0;
+          }
+          audio.playChime(1.0);
+          showQuote('meadow');
+        } else {
+          audio.playChime(key === 'sun' ? 1.2 : 0.95);
+          showQuote(key);
+        }
+      }
+
+      var dom = renderer.domElement;
+      dom.addEventListener('pointerdown', function (e) {
+        downPos.x = e.clientX;
+        downPos.y = e.clientY;
+        downPos.t = performance.now();
+      });
+      dom.addEventListener('pointerup', function (e) {
+        var dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        var maxDist = e.pointerType === 'touch' ? 12 : 7;
+        if (dist < maxDist && performance.now() - downPos.t < 600 && e.button === 0) {
+          handlePick(pickAt(e.clientX, e.clientY));
+        }
+      });
+
+      var lastHoverCheck = 0;
+      dom.addEventListener('pointermove', function (e) {
+        if (e.pointerType !== 'mouse' || e.buttons !== 0) {
+          hoverTip.classList.remove('visible');
+          wrap.classList.remove('is-hovering');
+          return;
+        }
+        var now = performance.now();
+        if (now - lastHoverCheck < 45) return;
+        lastHoverCheck = now;
+        var hit = pickAt(e.clientX, e.clientY);
+        var info = hit && hit.object.userData.pick;
+        if (info && !info.isGround) {
+          var lbl = info.label;
+          if (info.key === 'shelter' && (hareShy.state === 'hidden' || hareShy.state === 'peek')) {
+            lbl = 'Укромный куст · кто-то внутри';
+          }
+          hoverTip.textContent = lbl;
+          var tx = Math.min(e.clientX + 14, window.innerWidth - 210);
+          var ty = Math.max(12, e.clientY - 18);
+          hoverTip.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
+          hoverTip.classList.add('visible');
+          wrap.classList.add('is-hovering');
+        } else {
+          hoverTip.classList.remove('visible');
+          wrap.classList.remove('is-hovering');
+        }
+      });
+      dom.addEventListener('pointerleave', function () {
+        hoverTip.classList.remove('visible');
+        wrap.classList.remove('is-hovering');
+      });
+
+      window.addEventListener('resize', function () {
+        var w = window.innerWidth, h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        var pr = Math.min(window.devicePixelRatio || 1, 2);
+        starUniforms.uPixelRatio.value = pr;
+        ffUniforms.uPixelRatio.value = pr;
+      });
+
+      // ---------- Главный цикл анимации ----------
+      applyTimeOfDay(0);
+      var prevNow = performance.now();
+      var ambientLeafTimer = 2.5;
+      var tmpNext = new THREE.Vector3();
+      var loaderEl = document.getElementById('loader');
+      var firstFrame = true;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        var dt = Math.min((now - prevNow) * 0.001, 0.05);
+        prevNow = now;
+        elapsedTime += dt;
+
+        // Плавное обновление времени суток
+        if (Math.abs(targetTod - currentTod) > 0.0004) {
+          currentTod = lerp(currentTod, targetTod, 1.0 - Math.exp(-todSpeed * dt));
+          if (Math.abs(targetTod - currentTod) <= 0.0004) currentTod = targetTod;
+          applyTimeOfDay(currentTod);
+        }
+
+        // Обновление шейдеров
+        grassUniforms.uTime.value = elapsedTime;
+        starUniforms.uTime.value = elapsedTime;
+        ffUniforms.uTime.value = elapsedTime;
+
+        // Облака медленно плывут по небу
+        for (var ci = 0; ci < clouds.length; ci++) {
+          var cl = clouds[ci];
+          cl.group.position.x += cl.speed * dt;
+          if (cl.group.position.x > 88) cl.group.position.x = -88;
+          cl.group.position.y = cl.baseY + Math.sin(elapsedTime * 0.25 + cl.phase) * 0.45;
+        }
+
+        // Лёгкое покачивание кроны дуба
+        treeShake = Math.max(0, treeShake - dt * 1.4);
+        var ts = Math.sin(elapsedTime * 16.0) * treeShake * 0.045;
+        canopyGroup.rotation.z = Math.sin(elapsedTime * 0.75) * 0.022 + ts;
+        canopyGroup.rotation.x = Math.cos(elapsedTime * 0.58) * 0.015 + ts * 0.6;
+
+        // Редкий лист, плавно падающий с дуба
+        ambientLeafTimer -= dt;
+        if (ambientLeafTimer <= 0) {
+          ambientLeafTimer = randRange(2.4, 4.8);
+          spawnLeafBurst(new THREE.Vector3(TREE_POS.x + 0.4, treeBaseY + 4.3, TREE_POS.z + 0.4), 1, 1.8, 0.15);
+        }
+
+        // Кусты (ветер + шелест при клике или прячущемся зайце)
+        for (var bi = 0; bi < bushes.length; bi++) {
+          var b = bushes[bi];
+          b.rustle = Math.max(0, b.rustle - dt * 1.35);
+          var rWave = Math.sin(elapsedTime * 22.0 + b.phase) * b.rustle * 0.09;
+          b.inner.rotation.z = Math.sin(elapsedTime * 1.15 + b.phase) * 0.022 + rWave;
+          b.inner.rotation.x = Math.cos(elapsedTime * 0.9 + b.phase) * 0.015 + rWave * 0.5;
+          var rs = 1.0 + Math.sin(elapsedTime * 18.0) * b.rustle * 0.045;
+          b.inner.scale.set(rs, 1.0 + (1.0 - rs) * 0.7, rs);
+        }
+
+        // Цветы колышутся от ветра
+        for (var fi = 0; fi < flowerClumps.length; fi++) {
+          var fc = flowerClumps[fi];
+          fc.bounce = Math.max(0, fc.bounce - dt * 1.8);
+          var bw = Math.sin(elapsedTime * 12.0) * fc.bounce * 0.16;
+          fc.group.rotation.z = Math.sin(elapsedTime * 1.65 + fc.phase) * 0.065 + bw;
+          fc.group.rotation.x = Math.cos(elapsedTime * 1.25 + fc.phase * 1.3) * 0.045;
+        }
+
+        // Бабочки по плавным 3D-траекториям
+        for (var bfi = 0; bfi < butterflies.length; bfi++) {
+          var bf = butterflies[bfi];
+          var sp = bf.spec;
+          bf.boost = Math.max(0, bf.boost - dt * 0.7);
+          var tt = elapsedTime * sp.sp + bf.phase;
+          var bx = sp.cx + Math.sin(tt) * sp.rx + Math.sin(tt * 2.1 + 0.7) * 0.35;
+          var bz = sp.cz + Math.sin(tt * 2.0) * sp.rz * 0.55 + Math.cos(tt * 0.7) * 0.45;
+          var by = Math.max(
+            getGroundY(bx, bz) + 0.65,
+            getGroundY(bx, bz) + sp.y + Math.sin(tt * 2.8) * 0.32 + Math.cos(tt * 1.5) * 0.18 + bf.boost * 0.75
+          );
+          var tt2 = tt + 0.06;
+          tmpNext.set(
+            sp.cx + Math.sin(tt2) * sp.rx + Math.sin(tt2 * 2.1 + 0.7) * 0.35,
+            by + Math.cos(tt * 2.8) * 0.08,
+            sp.cz + Math.sin(tt2 * 2.0) * sp.rz * 0.55 + Math.cos(tt2 * 0.7) * 0.45
+          );
+          bf.group.position.set(bx, by, bz);
+          bf.group.lookAt(tmpNext);
+          // Взмахи крыльев с редким коротким планированием
+          var glide = smoothstep(0.75, 0.98, Math.sin(elapsedTime * 1.1 + bf.phase));
+          bf.flapPhase += dt * (13.5 + bf.boost * 14.0) * (1.0 - glide * 0.72);
+          var flap = lerp(Math.sin(bf.flapPhase) * 0.92 + 0.12, 0.28, glide);
+          bf.pivR.rotation.z = flap;
+          bf.pivL.rotation.z = -flap;
+        }
+
+        // Зайцы
+        for (var hi = 0; hi < hares.length; hi++) {
+          updateHare(hares[hi], dt, elapsedTime, hi);
+        }
+
+        // Пыльца
+        if (pollen.visible) {
+          var pp = pollenGeo.attributes.position.array;
+          for (var pi = 0; pi < pollenCount; pi++) {
+            var ps = pollenSeed[pi];
+            pp[pi * 3] = ps.x + Math.sin(elapsedTime * ps.sp + ps.ph) * 0.65;
+            pp[pi * 3 + 1] = ps.y + Math.sin(elapsedTime * ps.sp * 1.3 + ps.ph * 1.7) * 0.35;
+            pp[pi * 3 + 2] = ps.z + Math.cos(elapsedTime * ps.sp * 0.8 + ps.ph) * 0.55;
+          }
+          pollenGeo.attributes.position.needsUpdate = true;
+        }
+
+        // Светлячки
+        if (fireflies.visible) {
+          var fp = ffGeo.attributes.position.array;
+          for (var ffi = 0; ffi < ffCount; ffi++) {
+            var fb = ffBase[ffi];
+            fp[ffi * 3] = fb.x + Math.sin(elapsedTime * fb.sp + ffi) * fb.r;
+            fp[ffi * 3 + 1] = fb.y + Math.sin(elapsedTime * fb.sp * 1.4 + ffi * 2.1) * 0.38;
+            fp[ffi * 3 + 2] = fb.z + Math.cos(elapsedTime * fb.sp * 0.9 + ffi * 1.3) * fb.r;
+          }
+          ffGeo.attributes.position.needsUpdate = true;
+          fireflyLight.position.x = 0.8 + Math.sin(elapsedTime * 0.5) * 1.8;
+          fireflyLight.position.z = 0.9 + Math.cos(elapsedTime * 0.4) * 1.2;
+        }
+
+        // Падающие листья
+        for (var li = 0; li < leafPool.length; li++) {
+          var lf = leafPool[li];
+          if (!lf.active) continue;
+          lf.life += dt;
+          if (lf.life >= lf.maxLife) { lf.active = false; lf.mesh.visible = false; continue; }
+          lf.vel.y = Math.max(lf.vel.y - 2.4 * dt, -0.95);
+          lf.vel.x *= Math.exp(-1.5 * dt);
+          lf.vel.z *= Math.exp(-1.5 * dt);
+          lf.mesh.position.x += (lf.vel.x + 0.45 + Math.sin(elapsedTime * 3.2 + lf.ph) * 0.35) * dt;
+          lf.mesh.position.y += lf.vel.y * dt;
+          lf.mesh.position.z += (lf.vel.z + Math.cos(elapsedTime * 2.7 + lf.ph) * 0.3) * dt;
+          var gy = getGroundY(lf.mesh.position.x, lf.mesh.position.z) + 0.04;
+          if (lf.mesh.position.y < gy) {
+            lf.mesh.position.y = gy;
+            lf.vel.set(0, 0, 0);
+          } else {
+            lf.mesh.rotation.x += lf.rotSpd.x * dt;
+            lf.mesh.rotation.y += lf.rotSpd.y * dt;
+            lf.mesh.rotation.z += lf.rotSpd.z * dt;
+          }
+          var fade = 1.0 - smoothstep(lf.maxLife * 0.72, lf.maxLife, lf.life);
+          lf.mesh.scale.setScalar(Math.max(0.001, fade));
+        }
+
+        // Кольцо от клика по поляне
+        if (clickRing.visible) {
+          ringAge += dt;
+          var ru = ringAge / 0.85;
+          if (ru >= 1) {
+            clickRing.visible = false;
+          } else {
+            clickRing.scale.setScalar(1.0 + ru * 4.5);
+            ringMat.opacity = (1.0 - ru) * 0.55;
+          }
+        }
+
+        // Плавный сброс и ограничения камеры
+        if (camResetting) {
+          var cr = 1.0 - Math.exp(-5.0 * dt);
+          camera.position.lerp(DEFAULT_CAM_POS, cr);
+          controls.target.lerp(DEFAULT_CAM_TARGET, cr);
+          if (camera.position.distanceTo(DEFAULT_CAM_POS) < 0.04 && controls.target.distanceTo(DEFAULT_CAM_TARGET) < 0.04) {
+            camResetting = false;
+          }
+        }
+        controls.target.x = clamp(controls.target.x, -9, 9);
+        controls.target.z = clamp(controls.target.z, -9, 9);
+        controls.target.y = clamp(controls.target.y, 0.3, 6.0);
+        controls.update();
+        var minCamY = getGroundY(camera.position.x, camera.position.z) + 0.65;
+        if (camera.position.y < minCamY) camera.position.y = minCamY;
+
+        audio.update(dt, elapsedTime, currentTod);
+        renderer.render(scene, camera);
+
+        if (firstFrame) {
+          firstFrame = false;
+          if (loaderEl) loaderEl.classList.add('hidden');
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+  })();
+  </script>
+</body>
+</html>

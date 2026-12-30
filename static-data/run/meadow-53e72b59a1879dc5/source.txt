@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поляна с зайцами</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,560;1,7..72,520&family=Manrope:wght@500;650&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --panel: rgba(16, 38, 26, 0.82);
+      --ink: #f4f1e6;
+      --muted: rgba(244, 241, 230, 0.78);
+      --leaf: #c6e2b4;
+      --line: rgba(244, 241, 230, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #163024;
+      color: var(--ink);
+      font-family: Manrope, "Segoe UI", sans-serif;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    #c {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #c.grabbing { cursor: grabbing; }
+    #c.pointing { cursor: pointer; }
+
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .ui { pointer-events: auto; }
+
+    .brand, .time-card, .quote {
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: min(360px, calc(100% - 28px));
+      padding: 12px 14px 13px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Literata, Georgia, serif;
+      font-size: 26px;
+      font-weight: 560;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      text-wrap: balance;
+    }
+
+    .brand p {
+      margin: 8px 0 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--muted);
+      text-wrap: pretty;
+    }
+
+    button {
+      font: inherit;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      min-height: 40px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+
+    button:hover { background: rgba(244, 241, 230, 0.08); }
+
+    :focus-visible {
+      outline: 2px solid var(--leaf);
+      outline-offset: 3px;
+    }
+
+    .time-card {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      width: min(460px, calc(100% - 28px));
+      padding: 12px 14px 13px;
+    }
+
+    .time-card label {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+
+    #tod {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 32px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    #tod::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7eb6e0 0%, #f09958 50%, #24304f 100%);
+    }
+
+    #tod::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 26px;
+      height: 26px;
+      margin-top: -9px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid #163024;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    }
+
+    #tod::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7eb6e0 0%, #f09958 50%, #24304f 100%);
+      border: 0;
+    }
+
+    #tod::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid #163024;
+    }
+
+    .scale {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    #tod-now {
+      margin: 6px 0 0;
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--leaf);
+    }
+
+    .quote {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 132px;
+      margin: 0 auto;
+      width: min(520px, calc(100% - 28px));
+      max-height: min(240px, 38vh);
+      overflow: auto;
+      padding: 14px 14px 13px;
+    }
+
+    .quote[hidden] { display: none; }
+
+    .quote-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kicker {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--leaf);
+    }
+
+    blockquote {
+      margin: 8px 0 0;
+      font-family: Literata, Georgia, serif;
+      font-size: 18px;
+      font-style: italic;
+      font-weight: 520;
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+
+    #boot {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #163024;
+      color: var(--ink);
+      text-align: center;
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    #boot[hidden] { display: none; }
+
+    @media (max-width: 640px) {
+      h1 { font-size: 22px; }
+      .brand p { font-size: 14px; }
+      .quote { bottom: 148px; }
+    }
+
+    @media (max-height: 560px) {
+      .brand p { display: none; }
+      .quote { bottom: 118px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .quote { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c" aria-label="Трёхмерная поляна с зайцами. Перетащите, чтобы осмотреться. Нажмите на объект, чтобы прочитать цитату."></canvas>
+  <div class="hud">
+    <section class="brand ui" aria-label="О сцене">
+      <div class="brand-row">
+        <h1>Поляна</h1>
+        <button type="button" id="reset">Сбросить вид</button>
+      </div>
+      <p>Потяните время суток. Нажмите на зайцев, дерево или цветы — малыш легко пугается.</p>
+    </section>
+
+    <section class="quote ui" id="quote" hidden role="status" aria-live="polite">
+      <div class="quote-top">
+        <p class="kicker" id="quote-title"></p>
+        <button type="button" id="quote-close">Закрыть</button>
+      </div>
+      <blockquote id="quote-text"></blockquote>
+    </section>
+
+    <section class="time-card ui" aria-label="Время суток">
+      <label for="tod">Время суток</label>
+      <input id="tod" type="range" min="0" max="1000" value="80" step="1" aria-valuemin="0" aria-valuemax="1000" aria-valuetext="день">
+      <div class="scale" aria-hidden="true">
+        <span>День</span>
+        <span>Закат</span>
+        <span>Сумерки</span>
+      </div>
+      <p id="tod-now">Сейчас: день</p>
+    </section>
+  </div>
+  <div id="boot" role="status">Поляна просыпается…</div>
+  <noscript>Для поляны нужен JavaScript и доступ к интернету, чтобы загрузить Three.js.</noscript>
+
+  <script type="module">
+    const boot = document.getElementById('boot')
+    const canvas = document.getElementById('c')
+    const tod = document.getElementById('tod')
+    const todNow = document.getElementById('tod-now')
+    const quote = document.getElementById('quote')
+    const quoteTitle = document.getElementById('quote-title')
+    const quoteText = document.getElementById('quote-text')
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const URLS = [
+      'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
+      'https://unpkg.com/three@0.170.0/build/three.module.js'
+    ]
+
+    function loadThree(index = 0) {
+      return import(URLS[index]).catch((error) => {
+        if (index + 1 < URLS.length) return loadThree(index + 1)
+        throw error
+      })
+    }
+
+    loadThree()
+      .then((THREE) => {
+        try {
+          start(THREE)
+        } catch (error) {
+          console.error(error)
+          boot.hidden = false
+          boot.textContent = 'Сцена не запустилась: ' + (error && error.message ? error.message : 'неизвестная ошибка')
+        }
+      })
+      .catch(() => {
+        boot.textContent = 'Не удалось загрузить Three.js. Проверьте интернет и откройте файл ещё раз.'
+      })
+
+    function timeName(t) {
+      if (t < 0.22) return 'день'
+      if (t < 0.42) return 'ближе к закату'
+      if (t < 0.62) return 'закат'
+      if (t < 0.82) return 'после заката'
+      return 'сумерки'
+    }
+
+    function syncLabel() {
+      const name = timeName(Number(tod.value) / 1000)
+      todNow.textContent = 'Сейчас: ' + name
+      tod.setAttribute('aria-valuetext', name)
+    }
+
+    tod.addEventListener('input', syncLabel)
+    document.getElementById('quote-close').addEventListener('click', () => {
+      quote.hidden = true
+    })
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') quote.hidden = true
+    })
+
+    function showQuote(title, text) {
+      quoteTitle.textContent = title
+      quoteText.textContent = text
+      quote.hidden = false
+    }
+
+    let THREE
+
+    function start(three) {
+      THREE = three
+      const PAL = {
+        furBig: 0xc6a36a,
+        furMid: 0xf3eee4,
+        furBaby: 0xfbf7f1,
+        inner: 0xe7b2a8,
+        nose: 0xd9898a,
+        eye: 0x2a241e,
+        glint: 0xfffaf4,
+        bark: 0x7a5236,
+        leaf: 0x3c8a3c,
+        leafDark: 0x2d6b32,
+        leafLite: 0x5aa64c,
+        bush: 0x2f6e38,
+        bushLite: 0x4e9446,
+        rock: 0x8a7b6c,
+        stem: 0x3d7a3c,
+        petal: 0xf7f4ee,
+        pollen: 0xe6c35c,
+        tulip: 0xe07a8d,
+        tulipLite: 0xf0b7c0,
+        tulipCream: 0xf4e4d4,
+        hill: 0x6eaa58,
+        tail: 0xfffaf6
+      }
+
+      const TREE = { x: -3.6, z: -1.2 }
+      const HIDE = { x: 2.7, z: -1.8 }
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance'
+      })
+      renderer.outputColorSpace = THREE.SRGBColorSpace
+      renderer.toneMapping = THREE.ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap
+      renderer.setClearColor(0xc5e6b0)
+
+      const scene = new THREE.Scene()
+      scene.fog = new THREE.Fog(0xd7eec4, 16, 52)
+
+      const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 180)
+      const view = { yaw: -0.34, pitch: 0.42, dist: window.innerWidth < 720 ? 14.2 : 10.8 }
+      const homeView = { ...view }
+      let intro = reduced ? 1 : 0
+      let lastInput = -10
+      let elapsed = 0
+
+      const hemi = new THREE.HemisphereLight(0xf2f7ff, 0x6ea84a, 0.42)
+      scene.add(hemi)
+
+      const sunLight = new THREE.DirectionalLight(0xfff6e4, 1.25)
+      sunLight.castShadow = true
+      sunLight.shadow.mapSize.set(window.innerWidth < 800 ? 1024 : 2048, window.innerWidth < 800 ? 1024 : 2048)
+      sunLight.shadow.camera.near = 2
+      sunLight.shadow.camera.far = 64
+      sunLight.shadow.camera.left = -14
+      sunLight.shadow.camera.right = 14
+      sunLight.shadow.camera.top = 14
+      sunLight.shadow.camera.bottom = -14
+      sunLight.shadow.bias = -0.0003
+      sunLight.shadow.normalBias = 0.04
+      scene.add(sunLight)
+      scene.add(sunLight.target)
+
+      const fill = new THREE.DirectionalLight(0xd5e2f2, 0.16)
+      const fillDay = new THREE.Color('#d5e2f2')
+      const fillDusk = new THREE.Color('#9eb0d8')
+      const colorA = new THREE.Color()
+      const colorB = new THREE.Color()
+      const colorC = new THREE.Color()
+      scene.add(fill)
+
+      const ambient = new THREE.AmbientLight(0xc5d7ee, 0.28)
+      scene.add(ambient)
+
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+        uniforms: {
+          uTop: { value: new THREE.Color('#7eb6e0') },
+          uHorizon: { value: new THREE.Color('#e7f2d8') },
+          uBottom: { value: new THREE.Color('#8fbe6a') },
+          uSunDir: { value: new THREE.Vector3(0.2, 0.8, 0.2) },
+          uSunColor: { value: new THREE.Color('#fff3c4') },
+          uGlow: { value: 0.55 }
+        },
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vec4 world = modelMatrix * vec4(position, 1.0);
+            vDir = world.xyz - cameraPosition;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vDir;
+          uniform vec3 uTop;
+          uniform vec3 uHorizon;
+          uniform vec3 uBottom;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          uniform float uGlow;
+          void main() {
+            vec3 dir = normalize(vDir);
+            float up = smoothstep(0.0, 0.62, dir.y);
+            vec3 col = mix(uHorizon, uTop, up);
+            float below = smoothstep(0.08, -0.4, dir.y);
+            col = mix(col, uBottom, below);
+            float d = max(dot(dir, normalize(uSunDir)), 0.0);
+            col += uSunColor * pow(d, 5.0) * uGlow * 0.5;
+            col += uSunColor * pow(d, 90.0) * 0.28;
+            col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      })
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 20), skyMat)
+      sky.frustumCulled = false
+      sky.userData.title = 'Небо'
+      sky.userData.quote = 'Небо ничего не торопит — даже собственный закат.'
+      scene.add(sky)
+
+      const starPositions = new Float32Array(140 * 3)
+      for (let i = 0; i < 140; i++) {
+        const y = 0.18 + Math.random() * 0.82
+        const ring = Math.sqrt(Math.max(0, 1 - y * y))
+        const a = Math.random() * Math.PI * 2
+        const radius = 68
+        starPositions[i * 3] = Math.cos(a) * ring * radius
+        starPositions[i * 3 + 1] = y * radius
+        starPositions[i * 3 + 2] = Math.sin(a) * ring * radius
+      }
+      const starGeo = new THREE.BufferGeometry()
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
+      const starMat = new THREE.PointsMaterial({
+        color: 0xfff6e4,
+        size: 2.1,
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        fog: false
+      })
+      const stars = new THREE.Points(starGeo, starMat)
+      stars.frustumCulled = false
+      scene.add(stars)
+
+      const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+      const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), sunMat)
+      const sunHit = new THREE.Mesh(
+        new THREE.SphereGeometry(1.7, 8, 8),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+      )
+      const glow = glowTexture()
+      const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glow,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        color: 0xffe1a8
+      }))
+      sunSprite.scale.set(16, 16, 1)
+      sunSprite.raycast = () => {}
+      const sunGroup = new THREE.Group()
+      sunGroup.add(sunMesh, sunHit, sunSprite)
+      sunGroup.userData.title = 'Солнце'
+      sunGroup.userData.quote = 'День не кончается сразу: он долго учится быть вечером.'
+      scene.add(sunGroup)
+
+      const groundTex = paintGround()
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(28, 80),
+        new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0 })
+      )
+      ground.rotation.x = -Math.PI / 2
+      ground.receiveShadow = true
+      ground.userData.title = 'Лужайка'
+      ground.userData.quote = 'Трава знает ветер раньше, чем его замечаешь ты.'
+      scene.add(ground)
+
+      const grassMat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        fog: false,
+        toneMapped: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uAmp: { value: 0.13 },
+          uBottom: { value: new THREE.Color('#2f6d30') },
+          uTop: { value: new THREE.Color('#8fce5c') },
+          uSunDir: { value: new THREE.Vector3(0.2, 0.9, 0.2) },
+          uSunTint: { value: new THREE.Color('#fff4d2') },
+          uAmbient: { value: 0.38 }
+        },
+        vertexShader: `
+          attribute vec3 offset;
+          attribute float aPhase;
+          attribute float aShade;
+          attribute float aTip;
+          uniform float uTime;
+          uniform float uAmp;
+          varying float vH;
+          varying float vShade;
+          void main() {
+            vH = aTip;
+            vShade = aShade;
+            vec3 p = position;
+            float wave = sin(uTime * 1.35 - offset.x * 0.38 - offset.z * 0.2 + aPhase);
+            float gust = 0.7 + 0.3 * sin(uTime * 0.42 - offset.x * 0.08);
+            float bend = wave * gust * uAmp * vH * vH;
+            p.x += bend;
+            p.z += bend * 0.42;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uBottom;
+          uniform vec3 uTop;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunTint;
+          uniform float uAmbient;
+          varying float vH;
+          varying float vShade;
+          void main() {
+            float h = smoothstep(0.02, 1.0, vH);
+            vec3 col = mix(uBottom, uTop, h);
+            col = mix(col, col * vec3(0.8, 0.9, 0.72), vShade * 0.5);
+            float ndl = clamp(dot(vec3(0.0, 1.0, 0.0), normalize(uSunDir)), 0.0, 1.0);
+            vec3 lit = col * (uAmbient + (1.0 - uAmbient) * (0.32 + 0.68 * ndl));
+            lit *= mix(vec3(1.0), uSunTint, 0.62);
+            lit = pow(max(lit, 0.0), vec3(1.0 / 2.2));
+            gl_FragColor = vec4(lit, 1.0);
+          }
+        `
+      })
+      const grass = new THREE.Mesh(buildGrass(THREE, 2400), grassMat)
+      grass.raycast = () => {}
+      grass.frustumCulled = true
+      scene.add(grass)
+
+      const hillMat = new THREE.MeshStandardMaterial({ color: PAL.hill, roughness: 1 })
+      ;[
+        [-15, -7, 8.2, 1.7],
+        [-7, -16, 9, 2.1],
+        [8, -15.5, 8.4, 1.8],
+        [16, -4, 8, 1.6],
+        [15, 9, 8.6, 1.9],
+        [4, 16.5, 9.2, 2],
+        [-11, 14, 8.5, 1.7],
+        [-16.5, 5, 7.6, 1.4]
+      ].forEach(([x, z, radius, height]) => {
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 14), hillMat)
+        hill.position.set(x, height - radius, z)
+        hill.receiveShadow = true
+        hill.userData.title = 'Холм'
+        hill.userData.quote = 'Даль всегда чуть тише, чем кажется отсюда.'
+        scene.add(hill)
+      })
+
+      const barkMat = new THREE.MeshStandardMaterial({ map: barkTexture(), color: PAL.bark, roughness: 0.92 })
+      const leafMats = [PAL.leaf, PAL.leafDark, PAL.leafLite].map((color) => new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.86,
+        flatShading: true
+      }))
+      const tree = new THREE.Group()
+      tree.position.set(TREE.x, 0, TREE.z)
+      tree.rotation.z = 0.035
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.46, 2.7, 7), barkMat)
+      trunk.position.y = 1.35
+      trunk.castShadow = true
+      trunk.receiveShadow = true
+      const flare = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), barkMat)
+      flare.scale.set(1.35, 0.42, 1.25)
+      flare.position.y = 0.12
+      flare.castShadow = true
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 1.45, 6), barkMat)
+      branch.position.set(0.62, 1.65, 0.15)
+      branch.rotation.z = -1.05
+      branch.castShadow = true
+      const branchB = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 1.05, 5), barkMat)
+      branchB.position.set(-0.48, 1.85, -0.1)
+      branchB.rotation.z = 0.95
+      branchB.rotation.x = 0.3
+      branchB.castShadow = true
+      const crown = new THREE.Group()
+      ;[
+        [0, 3.45, 0, 1.5, 0],
+        [0.95, 3.05, 0.25, 1.12, 1],
+        [-0.9, 3.1, -0.15, 1.18, 2],
+        [0.25, 4.2, -0.3, 1.02, 0],
+        [-0.3, 3.25, 0.8, 0.98, 1],
+        [0.6, 3.65, -0.75, 0.88, 2],
+        [-0.15, 4.35, 0.2, 0.78, 0],
+        [1.05, 3.75, -0.1, 0.72, 1]
+      ].forEach(([x, y, z, s, mi]) => {
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), leafMats[mi])
+        puff.position.set(x, y, z)
+        puff.scale.setScalar(s)
+        puff.castShadow = true
+        puff.receiveShadow = true
+        crown.add(puff)
+      })
+      tree.add(trunk, flare, branch, branchB, crown)
+      tree.userData.title = 'Дерево'
+      tree.userData.quote = '«Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее».'
+      scene.add(tree)
+
+      const ring = ringTexture()
+      const stumpMat = new THREE.MeshStandardMaterial({ color: PAL.bark, roughness: 0.9 })
+      const stump = new THREE.Group()
+      stump.position.set(1.65, 0, 2.25)
+      const stumpBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.48, 8), stumpMat)
+      stumpBody.position.y = 0.24
+      stumpBody.castShadow = true
+      stumpBody.receiveShadow = true
+      const stumpTop = new THREE.Mesh(
+        new THREE.CircleGeometry(0.41, 10),
+        new THREE.MeshStandardMaterial({ map: ring, roughness: 0.75 })
+      )
+      stumpTop.rotation.x = -Math.PI / 2
+      stumpTop.position.y = 0.49
+      stumpTop.receiveShadow = true
+      const moss = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: PAL.bush, roughness: 1 }))
+      moss.scale.set(1.3, 0.45, 0.85)
+      moss.position.set(0.22, 0.3, 0.06)
+      stump.add(stumpBody, stumpTop, moss)
+      stump.userData.title = 'Пень'
+      stump.userData.quote = 'Даже то, что осталось, помнит, каким высоким был день.'
+      scene.add(stump)
+
+      const rockMat = new THREE.MeshStandardMaterial({ color: PAL.rock, roughness: 0.94, flatShading: true })
+      const rockQuotes = [
+        'Камни никуда не спешат — и в этом их тихая правота.',
+        'Тёплый камень помнит полдень дольше, чем трава.',
+        'На камне удобно сидеть тем, кто умеет молчать.'
+      ]
+      ;[
+        [-2.45, 1.55, 0.55, 0.7],
+        [3.55, 0.7, 0.42, 1.1],
+        [-4.35, 0.15, 0.36, 0.4],
+        [0.15, -3.35, 0.5, 2.2],
+        [-0.55, 2.55, 0.28, 0.9]
+      ].forEach(([x, z, s, rot], index) => {
+        const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), rockMat)
+        rock.position.set(x, s * 0.28, z)
+        rock.scale.set(s * 1.15, s * 0.62, s * 0.95)
+        rock.rotation.y = rot
+        rock.castShadow = true
+        rock.receiveShadow = true
+        rock.userData.title = 'Камень'
+        rock.userData.quote = rockQuotes[index % rockQuotes.length]
+        scene.add(rock)
+      })
+
+      const bushMat = new THREE.MeshStandardMaterial({ color: PAL.bush, roughness: 0.9, flatShading: true })
+      const bushLite = new THREE.MeshStandardMaterial({ color: PAL.bushLite, roughness: 0.88, flatShading: true })
+      const bushQuotes = [
+        'В каждой тени есть место, где можно перевести дыхание.',
+        'Куст — это дерево, которое решило остаться рядом.'
+      ]
+      const bushes = []
+      function makeBush(x, z, scale, quote, title) {
+        const group = new THREE.Group()
+        group.position.set(x, 0, z)
+        const puffs = [
+          [0, 0.38, 0, 0.46, 0],
+          [0.32, 0.32, 0.08, 0.34, 1],
+          [-0.28, 0.3, -0.06, 0.32, 0],
+          [0.08, 0.58, -0.12, 0.3, 1],
+          [-0.08, 0.5, 0.18, 0.26, 0]
+        ]
+        puffs.forEach(([px, py, pz, s, lite]) => {
+          const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), lite ? bushLite : bushMat)
+          puff.position.set(px, py, pz)
+          puff.scale.setScalar(s)
+          puff.castShadow = true
+          puff.receiveShadow = true
+          group.add(puff)
+        })
+        group.scale.setScalar(scale)
+        group.userData.title = title
+        group.userData.quote = quote
+        scene.add(group)
+        bushes.push(group)
+        return group
+      }
+
+      makeBush(-5.3, 1.1, 1.15, bushQuotes[0], 'Куст')
+      makeBush(0.2, -4.5, 1.25, bushQuotes[1], 'Куст')
+      makeBush(5.1, 1.7, 1.05, bushQuotes[0], 'Куст')
+      makeBush(-5.4, -3.3, 1.1, bushQuotes[1], 'Куст')
+      const hideBush = makeBush(HIDE.x, HIDE.z, 1.28, 'Кусты умеют хранить секреты и маленьких зайцев.', 'Куст')
+
+      const innerMat = new THREE.MeshStandardMaterial({ color: PAL.inner, roughness: 0.55 })
+      const peek = new THREE.Group()
+      peek.add(makeEar(THREE, new THREE.MeshStandardMaterial({ color: PAL.furBaby, roughness: 0.78 }), innerMat, 6.4))
+      peek.add(makeEar(THREE, new THREE.MeshStandardMaterial({ color: PAL.furBaby, roughness: 0.78 }), innerMat, 6.1))
+      peek.children[0].position.x = -0.07
+      peek.children[1].position.x = 0.07
+      peek.position.set(0.04, 0.72, 0.06)
+      peek.visible = false
+      peek.userData.title = 'Зайчонок'
+      peek.userData.quote = 'Он никуда не делся — просто выбрал куст вместо храбрости.'
+      hideBush.add(peek)
+
+      const stemMat = new THREE.MeshStandardMaterial({ color: PAL.stem, roughness: 0.8 })
+      const petalMat = new THREE.MeshStandardMaterial({ color: PAL.petal, roughness: 0.62 })
+      const pollenMat = new THREE.MeshStandardMaterial({ color: PAL.pollen, roughness: 0.5 })
+      const tulipMats = [PAL.tulip, PAL.tulipLite, PAL.tulipCream].map((color) => new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.58,
+        side: THREE.DoubleSide
+      }))
+      const ghost = new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        colorWrite: false
+      })
+      const petalGeo = new THREE.SphereGeometry(0.055, 8, 6)
+      const flowers = []
+      const daisyQuotes = [
+        'Простота — это тоже способ светиться.',
+        'Ромашка не спешит отцвести, пока на неё смотрят.',
+        'Белые лепестки держат солнце за середину.'
+      ]
+      const tulipQuotes = [
+        'Цвет — это разговор земли с небом, только без слов.',
+        'Тюльпан открывается так, будто вспоминает свет.',
+        'Даже закрытый бутон уже знает свой цвет.'
+      ]
+
+      function addFlower(group) {
+        const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.62, 6), ghost)
+        hit.position.y = 0.3
+        group.add(hit)
+        group.userData.phase = Math.random() * Math.PI * 2
+        group.userData.baseX = (Math.random() - 0.5) * 0.08
+        group.userData.baseZ = (Math.random() - 0.5) * 0.08
+        flowers.push(group)
+        scene.add(group)
+      }
+
+      function scatter(centerX, centerZ, count, maker) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2
+          const r = Math.sqrt(Math.random()) * 0.85
+          maker(centerX + Math.cos(a) * r, centerZ + Math.sin(a) * r, i)
+        }
+      }
+
+      function makeDaisy(x, z, index) {
+        const group = new THREE.Group()
+        group.position.set(x, 0, z)
+        group.rotation.y = Math.random() * Math.PI * 2
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.38, 5), stemMat)
+        stem.position.y = 0.19
+        const center = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), pollenMat)
+        center.position.y = 0.4
+        group.add(stem, center)
+        for (let i = 0; i < 8; i++) {
+          const pivot = new THREE.Group()
+          pivot.rotation.y = (i / 8) * Math.PI * 2
+          pivot.position.y = 0.4
+          const petal = new THREE.Mesh(petalGeo, petalMat)
+          petal.position.x = 0.09
+          petal.scale.set(1.45, 0.32, 0.62)
+          petal.rotation.z = 0.42
+          pivot.add(petal)
+          group.add(pivot)
+        }
+        group.userData.title = 'Ромашка'
+        group.userData.quote = daisyQuotes[index % daisyQuotes.length]
+        addFlower(group)
+      }
+
+      const tulipProfile = []
+      for (let i = 0; i <= 7; i++) {
+        const t = i / 7
+        const radius = 0.012 + Math.sin(t * Math.PI) * 0.045 + t * 0.012
+        tulipProfile.push(new THREE.Vector2(t > 0.82 ? radius * 0.72 : radius, t * 0.26))
+      }
+      const tulipGeo = new THREE.LatheGeometry(tulipProfile, 8)
+
+      function makeTulip(x, z, index) {
+        const group = new THREE.Group()
+        group.position.set(x, 0, z)
+        group.rotation.y = Math.random() * Math.PI * 2
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.42, 5), stemMat)
+        stem.position.y = 0.21
+        const bloom = new THREE.Mesh(tulipGeo, tulipMats[index % tulipMats.length])
+        bloom.position.y = 0.4
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), stemMat)
+        leaf.scale.set(0.35, 1.7, 0.16)
+        leaf.position.set(0.05, 0.2, 0)
+        leaf.rotation.z = 0.55
+        group.add(stem, bloom, leaf)
+        group.userData.title = 'Тюльпан'
+        group.userData.quote = tulipQuotes[index % tulipQuotes.length]
+        addFlower(group)
+      }
+
+      scatter(-2.7, 2.35, 5, makeDaisy)
+      scatter(2.15, 2.7, 4, makeDaisy)
+      scatter(-4.4, -2.4, 4, makeDaisy)
+      scatter(4.2, -0.4, 4, makeDaisy)
+      scatter(-1.8, -2.6, 4, makeTulip)
+      scatter(3.3, 2.55, 4, makeTulip)
+      scatter(-4.8, 0.6, 3, makeTulip)
+      scatter(0.8, -2.5, 3, makeTulip)
+
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xfffdf8 })
+      const cloudQuotes = [
+        'Облака путешествуют налегке и никого не торопят.',
+        'Тень облака — самая мягкая из теней.'
+      ]
+      const clouds = []
+      ;[
+        [-12, 11.5, -6, 1.15, 0.55],
+        [-2, 12.4, -10, 1.4, 0.42],
+        [9, 11.2, -7, 1.05, 0.62],
+        [16, 12.8, -2, 1.25, 0.36],
+        [-18, 12.1, 2, 0.95, 0.5]
+      ].forEach(([x, y, z, scale, speed], index) => {
+        const cloud = new THREE.Group()
+        ;[
+          [0, 0, 0, 1],
+          [0.85, 0.12, 0.08, 0.72],
+          [-0.75, 0.08, -0.05, 0.64],
+          [0.28, 0.38, -0.04, 0.58],
+          [-0.2, 0.22, 0.16, 0.5]
+        ].forEach(([px, py, pz, s]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 9), cloudMat)
+          puff.position.set(px, py, pz)
+          puff.scale.setScalar(s)
+          cloud.add(puff)
+        })
+        cloud.position.set(x, y, z)
+        cloud.scale.setScalar(scale)
+        cloud.userData.speed = speed
+        cloud.userData.baseY = y
+        cloud.userData.phase = index * 1.7
+        cloud.userData.title = 'Облако'
+        cloud.userData.quote = cloudQuotes[index % cloudQuotes.length]
+        scene.add(cloud)
+        clouds.push(cloud)
+      })
+
+      const wingGeo = butterflyWing()
+      const wingMats = [
+        new THREE.MeshStandardMaterial({ color: PAL.petal, side: THREE.DoubleSide, roughness: 0.45 }),
+        new THREE.MeshStandardMaterial({ color: PAL.tulipLite, side: THREE.DoubleSide, roughness: 0.45 }),
+        new THREE.MeshStandardMaterial({ color: PAL.pollen, side: THREE.DoubleSide, roughness: 0.42 })
+      ]
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2c3424, roughness: 0.6 })
+      const butterflyQuotes = [
+        'Лёгкость — серьёзная работа двух маленьких крыльев.',
+        'Крылья помнят дорогу лучше, чем глаза.'
+      ]
+      const butterflies = []
+      ;[
+        { cx: -1.2, cz: 1.6, rx: 1.5, rz: 0.9, cy: 1.15, speed: 0.45, phase: 0.2, color: 0 },
+        { cx: 1.4, cz: 0.2, rx: 1.8, rz: 1.1, cy: 1.35, speed: 0.38, phase: 1.4, color: 1 },
+        { cx: -2.4, cz: -0.8, rx: 1.3, rz: 1.2, cy: 1.05, speed: 0.5, phase: 2.2, color: 2 },
+        { cx: 2.2, cz: 2.1, rx: 1.1, rz: 0.8, cy: 0.95, speed: 0.42, phase: 3.1, color: 0 },
+        { cx: 0.2, cz: -1.6, rx: 1.6, rz: 1.0, cy: 1.5, speed: 0.33, phase: 4.2, color: 1 }
+      ].forEach((spec, index) => {
+        const bug = new THREE.Group()
+        bug.scale.setScalar(1.7)
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), bodyMat)
+        body.scale.set(0.8, 0.8, 2.3)
+        const left = new THREE.Group()
+        const right = new THREE.Group()
+        const wingL = new THREE.Mesh(wingGeo, wingMats[spec.color])
+        const wingR = new THREE.Mesh(wingGeo, wingMats[spec.color])
+        wingL.position.x = 0.02
+        wingR.position.x = 0.02
+        wingR.scale.x = -1
+        left.add(wingL)
+        right.add(wingR)
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), ghost)
+        bug.add(body, left, right, hit)
+        bug.userData.spec = spec
+        bug.userData.wings = [left, right]
+        bug.userData.title = 'Бабочка'
+        bug.userData.quote = butterflyQuotes[index % butterflyQuotes.length]
+        bug.rotation.order = 'YXZ'
+        scene.add(bug)
+        butterflies.push(bug)
+      })
+
+      const rabbits = []
+      const eyeMat = new THREE.MeshBasicMaterial({ color: PAL.eye })
+      const glintMat = new THREE.MeshBasicMaterial({ color: PAL.glint })
+      const noseMat = new THREE.MeshStandardMaterial({ color: PAL.nose, roughness: 0.38 })
+      const whiskerMat = new THREE.LineBasicMaterial({ color: 0x3a2e28 })
+
+      function createRabbit(opts) {
+        const root = new THREE.Group()
+        root.scale.setScalar(opts.scale)
+        root.position.set(opts.x, 0, opts.z)
+        root.rotation.y = opts.facing
+
+        const fur = new THREE.MeshStandardMaterial({ color: opts.color, roughness: 0.78 })
+        const tailMat = new THREE.MeshStandardMaterial({ color: PAL.tail, roughness: 0.7 })
+        const body = new THREE.Group()
+        root.add(body)
+
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), fur)
+        torso.position.set(0, 0.36, -0.02)
+        torso.scale.set(1.05, 0.78, 1.34)
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), fur)
+        chest.position.set(0, 0.4, 0.24)
+        chest.scale.set(0.95, 0.82, 0.92)
+        const hipL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), fur)
+        hipL.position.set(-0.14, 0.3, -0.18)
+        hipL.scale.set(0.82, 1, 1.2)
+        const hipR = hipL.clone()
+        hipR.position.x = 0.14
+        body.add(torso, chest, hipL, hipR)
+
+        const head = new THREE.Group()
+        head.position.set(0, 0.6, 0.34)
+        head.scale.setScalar(opts.head)
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), fur)
+        skull.scale.set(1.08, 0.98, 1.06)
+        const snout = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), fur)
+        snout.position.set(0, -0.03, 0.15)
+        snout.scale.set(1, 0.72, 1.15)
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), noseMat)
+        nose.position.set(0, 0.01, 0.23)
+        const eyeGeo = new THREE.SphereGeometry(0.05, 10, 8)
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat)
+        eyeL.position.set(-0.09, 0.05, 0.16)
+        const eyeR = eyeL.clone()
+        eyeR.position.x = 0.09
+        const glintGeo = new THREE.SphereGeometry(0.011, 6, 6)
+        ;[eyeL, eyeR].forEach((eye, index) => {
+          const glint = new THREE.Mesh(glintGeo, glintMat)
+          glint.position.set(index === 0 ? 0.01 : -0.01, 0.012, 0.024)
+          eye.add(glint)
+        })
+        const blushMat = new THREE.MeshStandardMaterial({ color: PAL.inner, transparent: true, opacity: 0.38, roughness: 1 })
+        const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), blushMat)
+        blushL.position.set(-0.11, -0.01, 0.12)
+        blushL.scale.set(1, 0.55, 0.45)
+        const blushR = blushL.clone()
+        blushR.position.x = 0.11
+        const earL = makeEar(THREE, fur, innerMat, opts.ear)
+        const earR = makeEar(THREE, fur, innerMat, opts.ear * 0.96)
+        earL.position.set(-0.07, 0.14, -0.02)
+        earR.position.set(0.07, 0.14, -0.03)
+        const whiskers = makeWhiskers(THREE, whiskerMat)
+        whiskers.position.set(0, -0.01, 0.2)
+        head.add(skull, snout, nose, eyeL, eyeR, blushL, blushR, earL, earR, whiskers)
+        body.add(head)
+
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), tailMat)
+        tail.position.set(0, 0.42, -0.4)
+        body.add(tail)
+
+        function limb(x, y, z) {
+          const pivot = new THREE.Group()
+          pivot.position.set(x, y, z)
+          const leg = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), fur)
+          leg.scale.set(0.75, 1.35, 0.8)
+          leg.position.y = -0.07
+          const paw = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), fur)
+          paw.scale.set(0.9, 0.5, 1.35)
+          paw.position.set(0, -0.14, 0.03)
+          pivot.add(leg, paw)
+          body.add(pivot)
+          return pivot
+        }
+
+        const frontL = limb(-0.1, 0.28, 0.26)
+        const frontR = limb(0.1, 0.28, 0.26)
+        const backL = limb(-0.13, 0.24, -0.24)
+        const backR = limb(0.13, 0.24, -0.24)
+        backL.children[1].scale.set(0.85, 0.45, 1.7)
+        backR.children[1].scale.set(0.85, 0.45, 1.7)
+
+        body.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true
+            child.receiveShadow = true
+          }
+        })
+
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(opts.hit, 8, 6), ghost)
+        hit.position.y = 0.5
+        root.add(hit)
+
+        const state = {
+          mode: 'wait',
+          timer: opts.firstWait,
+          crouchDur: 0.12,
+          landDur: 0.2,
+          airT: 0,
+          from: new THREE.Vector3(),
+          to: new THREE.Vector3(),
+          jumpDur: opts.jumpDur,
+          jumpH: opts.jumpH,
+          facing: opts.facing,
+          look: 0,
+          nextLook: 0.8 + Math.random() * 1.6,
+          fleeLeft: 0,
+          fleeing: false,
+          hidden: false,
+          returnAt: 0,
+          sinkFrom: new THREE.Vector3(),
+          sinkDur: 0.65,
+          phase: Math.random() * 10,
+          blink: 0,
+          waitMin: opts.waitMin,
+          waitSpan: opts.waitSpan,
+          body,
+          head,
+          nose,
+          earL,
+          earR,
+          eyeL,
+          eyeR,
+          frontL,
+          frontR,
+          backL,
+          backR
+        }
+        root.userData.state = state
+        root.userData.title = opts.title
+        root.userData.quote = opts.quote
+        root.userData.home = new THREE.Vector3(opts.x, 0, opts.z)
+        if (opts.flee) {
+          root.userData.hideTarget = hideBush.position
+          root.userData.peek = peek
+          root.userData.scare = () => scare(root)
+        }
+        rabbits.push(root)
+        scene.add(root)
+        return root
+      }
+
+      createRabbit({
+        title: 'Большой заяц',
+        quote: 'Большой прыжок начинается с очень тихого приседания.',
+        x: -1.35,
+        z: 0.12,
+        facing: 0.25,
+        scale: 1.36,
+        head: 0.96,
+        ear: 5.6,
+        color: PAL.furBig,
+        hit: 0.72,
+        jumpH: 0.5,
+        jumpDur: 0.62,
+        waitMin: 2.4,
+        waitSpan: 2.2,
+        firstWait: 1.1
+      })
+      createRabbit({
+        title: 'Средний заяц',
+        quote: 'Самые верные тропы — те, по которым не спешат.',
+        x: 0.1,
+        z: -0.55,
+        facing: 0.7,
+        scale: 1,
+        head: 1,
+        ear: 6.3,
+        color: PAL.furMid,
+        hit: 0.74,
+        jumpH: 0.46,
+        jumpDur: 0.5,
+        waitMin: 1.5,
+        waitSpan: 1.8,
+        firstWait: 0.45
+      })
+      createRabbit({
+        title: 'Зайчонок',
+        quote: 'Иногда храбрость — это вовремя убежать в кусты.',
+        x: 0.95,
+        z: 1.42,
+        facing: -0.15,
+        scale: 0.6,
+        head: 1.18,
+        ear: 7.3,
+        color: PAL.furBaby,
+        hit: 0.98,
+        jumpH: 0.34,
+        jumpDur: 0.4,
+        waitMin: 0.85,
+        waitSpan: 1.15,
+        firstWait: 1.7,
+        flee: true
+      })
+
+      const raycaster = new THREE.Raycaster()
+      const pointer = new THREE.Vector2()
+      let drag = null
+
+      document.getElementById('reset').addEventListener('click', () => {
+        view.yaw = homeView.yaw
+        view.pitch = homeView.pitch
+        view.dist = homeView.dist
+        intro = 1
+        lastInput = elapsed
+      })
+
+      canvas.addEventListener('pointerdown', (event) => {
+        if (event.button !== undefined && event.button !== 0) return
+        canvas.setPointerCapture(event.pointerId)
+        drag = { x: event.clientX, y: event.clientY, moved: false }
+        lastInput = elapsed
+      })
+
+      canvas.addEventListener('pointermove', (event) => {
+        if (!drag) {
+          updateCursor(event)
+          return
+        }
+        const dx = event.clientX - drag.x
+        const dy = event.clientY - drag.y
+        if (!drag.moved && Math.hypot(dx, dy) > 4) drag.moved = true
+        if (drag.moved) {
+          view.yaw -= dx * 0.005
+          view.pitch = clamp(view.pitch - dy * 0.0038, 0.2, 1.02)
+          drag.x = event.clientX
+          drag.y = event.clientY
+          intro = 1
+          lastInput = elapsed
+          canvas.classList.add('grabbing')
+          canvas.classList.remove('pointing')
+        }
+      })
+
+      canvas.addEventListener('pointerup', (event) => {
+        const wasClick = drag && !drag.moved
+        drag = null
+        canvas.classList.remove('grabbing')
+        if (wasClick) pick(event)
+        else updateCursor(event)
+      })
+
+      canvas.addEventListener('pointercancel', () => {
+        drag = null
+        canvas.classList.remove('grabbing')
+      })
+
+      canvas.addEventListener('wheel', (event) => {
+        event.preventDefault()
+        view.dist = clamp(view.dist + event.deltaY * 0.008, 7.5, 22)
+        intro = 1
+        lastInput = elapsed
+      }, { passive: false })
+
+      function updateCursor(event) {
+        canvas.classList.toggle('pointing', Boolean(quoteTarget(event)))
+      }
+
+      function pick(event) {
+        const target = quoteTarget(event)
+        if (!target) return
+        showQuote(target.userData.title, target.userData.quote)
+        if (typeof target.userData.scare === 'function') target.userData.scare()
+      }
+
+      function quoteTarget(event) {
+        const rect = canvas.getBoundingClientRect()
+        if (!rect.width || !rect.height) return null
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+        raycaster.setFromCamera(pointer, camera)
+        const hits = raycaster.intersectObjects(scene.children, true)
+        for (const hit of hits) {
+          let node = hit.object
+          let quoted = null
+          while (node) {
+            if (!quoted && node.userData && node.userData.quote) quoted = node
+            node = node.parent
+          }
+          if (quoted && chainVisible(quoted)) return quoted
+        }
+        return null
+      }
+
+      function resize() {
+        const width = window.innerWidth
+        const height = Math.max(window.innerHeight, 1)
+        const ratio = Math.min(window.devicePixelRatio || 1, width < 800 ? 1.5 : 2)
+        renderer.setPixelRatio(ratio)
+        renderer.setSize(width, height, false)
+        camera.aspect = width / height
+        camera.fov = width < 700 ? 52 : 40
+        camera.updateProjectionMatrix()
+      }
+
+      window.addEventListener('resize', resize)
+      resize()
+      syncLabel()
+      applyTime(Number(tod.value) / 1000)
+      updateCamera(0)
+      renderer.render(scene, camera)
+      boot.hidden = true
+
+      let last = performance.now()
+      function loop(now) {
+        requestAnimationFrame(loop)
+        const dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        elapsed += dt
+        if (intro < 1) intro = Math.min(1, intro + dt / 2.3)
+
+        const t = Number(tod.value) / 1000
+        applyTime(t)
+        const gust = 0.78 + 0.22 * Math.sin(elapsed * 0.37)
+        grassMat.uniforms.uTime.value = elapsed
+        grassMat.uniforms.uAmp.value = (reduced ? 0.02 : 0.13) * gust
+
+        const sway = reduced ? 0.004 : 0.02
+        crown.rotation.z = Math.sin(elapsed * 0.8) * sway
+        crown.rotation.x = Math.cos(elapsed * 0.55) * sway * 0.6
+        flowers.forEach((flower) => {
+          const amp = reduced ? 0.008 : 0.04
+          flower.rotation.x = flower.userData.baseX + Math.sin(elapsed * 1.25 + flower.userData.phase) * amp
+          flower.rotation.z = flower.userData.baseZ + Math.cos(elapsed * 1.05 + flower.userData.phase) * amp
+        })
+        clouds.forEach((cloud) => {
+          cloud.position.x += cloud.userData.speed * dt
+          if (cloud.position.x > 28) cloud.position.x = -28
+          cloud.position.y = cloud.userData.baseY + Math.sin(elapsed * 0.22 + cloud.userData.phase) * 0.22
+        })
+        butterflies.forEach((bug) => updateButterfly(bug, elapsed))
+        rabbits.forEach((rabbit) => updateRabbit(rabbit, dt, elapsed))
+        if (peek.visible) {
+          peek.rotation.z = Math.sin(elapsed * 2.4) * 0.05
+          peek.children[0].rotation.z = 0.32 + Math.sin(elapsed * 3.6) * 0.07
+          peek.children[1].rotation.z = -0.28 + Math.sin(elapsed * 3.1 + 0.6) * 0.06
+          peek.children[0].rotation.x = -0.2
+          peek.children[1].rotation.x = -0.18
+        }
+
+        updateCamera(elapsed)
+        renderer.render(scene, camera)
+      }
+      requestAnimationFrame(loop)
+
+      function applyTime(t) {
+        const elev = lerp(1.12, 0.13, t)
+        const az = lerp(-0.95, 2.15, t)
+        const dir = new THREE.Vector3(
+          Math.cos(elev) * Math.sin(az),
+          Math.sin(elev),
+          Math.cos(elev) * Math.cos(az)
+        ).normalize()
+
+        sunLight.position.copy(dir).multiplyScalar(26)
+        sunGroup.position.copy(dir).multiplyScalar(40)
+        const sunSize = t < 0.5 ? lerp(2.5, 3.5, smooth(t * 2)) : lerp(3.5, 2.7, smooth((t - 0.5) * 2))
+        sunMesh.scale.setScalar(sunSize)
+        sunHit.scale.setScalar(sunSize)
+        fill.position.set(-dir.x * 12, Math.abs(dir.y) * 8 + 4, -dir.z * 12)
+
+        paint(skyMat.uniforms.uTop.value, t, '#7eb6e0', '#3e4e86', '#16182e')
+        paint(skyMat.uniforms.uHorizon.value, t, '#e7f2d8', '#f09958', '#c46d6a')
+        paint(skyMat.uniforms.uBottom.value, t, '#8fbe6a', '#c46a48', '#2a2438')
+        paint(scene.fog.color, t, '#d7eec4', '#e7a07a', '#3a3348')
+        paint(skyMat.uniforms.uSunColor.value, t, '#fff3c4', '#ff7a3c', '#ffb08a')
+        paint(sunLight.color, t, '#fff6e4', '#ffb07a', '#ffc2a8')
+        paint(ambient.color, t, '#c5d7ee', '#c48aa8', '#6a78b0')
+        paint(hemi.color, t, '#f2f7ff', '#ffc2a0', '#2a3358')
+        paint(hemi.groundColor, t, '#6ea84a', '#6a5038', '#1e2430')
+        paint(grassMat.uniforms.uBottom.value, t, '#2f6d30', '#3d6a28', '#1e4a28')
+        paint(grassMat.uniforms.uTop.value, t, '#8fce5c', '#c4a24a', '#4a6a32')
+        paint(cloudMat.color, t, '#fffdf8', '#ffd0b0', '#b7c0d4')
+        paint(grassMat.uniforms.uSunTint.value, t, '#fff4d2', '#ffb07a', '#9aa4c4')
+        paint(sunMat.color, t, '#fff3c4', '#ff7a3c', '#ffb08a')
+
+        skyMat.uniforms.uSunDir.value.copy(dir)
+        skyMat.uniforms.uGlow.value = t < 0.5 ? lerp(0.45, 0.85, smooth(t * 2)) : lerp(0.85, 0.28, smooth((t - 0.5) * 2))
+        grassMat.uniforms.uSunDir.value.copy(dir)
+        grassMat.uniforms.uAmbient.value = t < 0.5 ? lerp(0.38, 0.3, t * 2) : lerp(0.3, 0.5, (t - 0.5) * 2)
+
+        sunLight.intensity = t < 0.5 ? lerp(1.28, 0.95, smooth(t * 2)) : lerp(0.95, 0.34, smooth((t - 0.5) * 2))
+        ambient.intensity = t < 0.5 ? lerp(0.28, 0.22, t * 2) : lerp(0.22, 0.2, (t - 0.5) * 2)
+        hemi.intensity = t < 0.5 ? lerp(0.42, 0.3, t * 2) : lerp(0.3, 0.24, (t - 0.5) * 2)
+        fill.color.copy(t > 0.55 ? fillDusk : fillDay)
+        fill.intensity = 0.12 + smooth(clamp((t - 0.45) / 0.55, 0, 1)) * 0.22
+        sunSprite.material.color.copy(sunMat.color)
+        sunSprite.material.opacity = t < 0.5 ? lerp(0.78, 0.95, t * 2) : lerp(0.95, 0.4, (t - 0.5) * 2)
+        sunSprite.scale.setScalar(t < 0.5 ? lerp(15, 22, smooth(t * 2)) : lerp(22, 12, smooth((t - 0.5) * 2)))
+        scene.fog.far = lerp(52, 34, t)
+        starMat.opacity = smooth(clamp((t - 0.62) / 0.32, 0, 1)) * 0.9
+        renderer.toneMappingExposure = t < 0.5 ? 1.02 : lerp(1.02, 0.94, (t - 0.5) * 2)
+      }
+
+      function updateCamera(time) {
+        const idle = !reduced && intro >= 1 && time - lastInput > 0.45
+        const yaw = view.yaw + (idle ? Math.sin(time * 0.12) * 0.025 : 0)
+        const pitch = view.pitch + (idle ? Math.sin(time * 0.17) * 0.008 : 0)
+        const dist = intro < 1 ? lerp(21, view.dist, 1 - Math.pow(1 - intro, 3)) : view.dist
+        const cp = Math.cos(pitch)
+        camera.position.set(Math.sin(yaw) * cp * dist, Math.sin(pitch) * dist + 0.15, Math.cos(yaw) * cp * dist)
+        camera.lookAt(0, 0.7, 0.1)
+      }
+
+      function scare(rabbit) {
+        const state = rabbit.userData.state
+        if (state.hidden || state.fleeing) return
+        state.fleeing = true
+        state.fleeLeft = 4
+        if (state.mode === 'wait' || state.mode === 'land') {
+          state.mode = 'crouch'
+          state.crouchDur = 0.07
+          state.timer = 0.07
+        }
+      }
+
+      function updateRabbit(rabbit, dt, time) {
+        const state = rabbit.userData.state
+        if (state.hidden) {
+          if (time > state.returnAt) emerge(rabbit)
+          return
+        }
+
+        state.timer -= dt
+        if (state.mode === 'wait') {
+          const breathe = 1 + Math.sin(time * 1.7 + state.phase) * 0.012
+          state.body.scale.set(1, breathe, 1)
+          state.body.rotation.z = Math.sin(time * 0.7 + state.phase) * 0.015
+          if (state.timer <= 0) {
+            state.mode = 'crouch'
+            state.crouchDur = state.fleeing ? 0.06 : 0.12
+            state.timer = state.crouchDur
+          }
+        } else if (state.mode === 'crouch') {
+          const k = 1 - Math.max(state.timer, 0) / state.crouchDur
+          state.body.scale.set(1 + 0.08 * k, 1 - 0.14 * k, 1 + 0.08 * k)
+          state.body.rotation.z = 0
+          if (state.timer <= 0) beginAir(rabbit)
+        } else if (state.mode === 'air') {
+          state.airT += dt / state.jumpDur
+          const u = Math.min(state.airT, 1)
+          const ease = u * u * (3 - 2 * u)
+          rabbit.position.lerpVectors(state.from, state.to, ease)
+          rabbit.position.y = Math.sin(Math.PI * u) * state.jumpH
+          const stretch = Math.sin(Math.PI * u)
+          let sy = 1 + 0.07 * stretch
+          let sx = 1 - 0.045 * stretch
+          if (u > 0.8) {
+            const land = (u - 0.8) / 0.2
+            sy = 1 - 0.12 * land
+            sx = 1 + 0.08 * land
+          }
+          state.body.scale.set(sx, sy, sx)
+          state.body.rotation.z = 0
+          swingLegs(state, stretch)
+          if (u >= 1) {
+            rabbit.position.copy(state.to)
+            rabbit.position.y = 0
+            state.mode = 'land'
+            state.landDur = 0.2
+            state.timer = 0.2
+          }
+        } else if (state.mode === 'land') {
+          const k = 1 - Math.max(state.timer, 0) / state.landDur
+          const impact = Math.exp(-k * 6)
+          state.body.scale.set(1 + 0.1 * impact, 1 - 0.16 * impact, 1 + 0.1 * impact)
+          swingLegs(state, 0)
+          if (state.timer <= 0) {
+            if (state.fleeing) {
+              state.fleeLeft -= 1
+              if (state.fleeLeft <= 0) {
+                state.mode = 'sink'
+                state.sinkDur = 0.62
+                state.timer = 0.62
+                state.sinkFrom.copy(rabbit.position)
+              } else {
+                state.mode = 'crouch'
+                state.crouchDur = 0.045
+                state.timer = 0.045
+              }
+            } else {
+              state.mode = 'wait'
+              state.timer = state.waitMin + Math.random() * state.waitSpan
+            }
+          }
+        } else if (state.mode === 'sink') {
+          const k = 1 - Math.max(state.timer, 0) / state.sinkDur
+          const e = k * k * (3 - 2 * k)
+          const bush = rabbit.userData.hideTarget
+          rabbit.position.x = state.sinkFrom.x + (bush.x - state.sinkFrom.x) * e
+          rabbit.position.z = state.sinkFrom.z + (bush.z - state.sinkFrom.z) * e
+          rabbit.position.y = -0.95 * rabbit.scale.x * e
+          state.body.scale.set(1 - 0.18 * e, 1 - 0.1 * e, 1 - 0.18 * e)
+          if (state.timer <= 0) {
+            state.hidden = true
+            rabbit.visible = false
+            rabbit.userData.peek.visible = true
+            state.returnAt = time + 8
+            state.fleeing = false
+          }
+        }
+
+        rabbit.rotation.y = dampAngle(rabbit.rotation.y, state.facing, 7, dt)
+        const flop = state.mode === 'air' ? Math.sin(Math.min(state.airT, 1) * Math.PI) * 0.48 : 0
+        updateEars(state, time, flop)
+        if (state.mode !== 'air') swingLegs(state, 0)
+        updateFace(state, time, dt)
+      }
+
+      function beginAir(rabbit) {
+        const state = rabbit.userData.state
+        state.from.set(rabbit.position.x, 0, rabbit.position.z)
+        if (state.fleeing && rabbit.userData.hideTarget) {
+          const bush = rabbit.userData.hideTarget
+          const dir = new THREE.Vector3(bush.x - rabbit.position.x, 0, bush.z - rabbit.position.z)
+          const dist = dir.length()
+          if (dist > 0.04) dir.multiplyScalar(1 / dist)
+          const step = dist / Math.max(state.fleeLeft, 1)
+          state.to.set(rabbit.position.x + dir.x * step, 0, rabbit.position.z + dir.z * step)
+          state.jumpH = 0.72
+          state.jumpDur = 0.36
+          state.facing = Math.atan2(dir.x, dir.z)
+        } else {
+          const angle = Math.random() * Math.PI * 2
+          const hop = (rabbit.scale.x > 1.2 ? 0.38 : rabbit.scale.x < 0.8 ? 0.55 : 0.46) + Math.random() * 0.4
+          const next = meadowClamp(rabbit.position.x + Math.sin(angle) * hop, rabbit.position.z + Math.cos(angle) * hop)
+          state.to.set(next.x, 0, next.z)
+          state.jumpH = rabbit.scale.x > 1.2 ? 0.5 : rabbit.scale.x < 0.8 ? 0.34 : 0.46
+          state.jumpDur = rabbit.scale.x > 1.2 ? 0.62 : rabbit.scale.x < 0.8 ? 0.4 : 0.5
+          state.facing = Math.atan2(next.x - rabbit.position.x, next.z - rabbit.position.z)
+        }
+        state.mode = 'air'
+        state.airT = 0
+      }
+
+      function emerge(rabbit) {
+        const state = rabbit.userData.state
+        const bush = rabbit.userData.hideTarget
+        const home = rabbit.userData.home
+        const dir = new THREE.Vector3(home.x - bush.x, 0, home.z - bush.z)
+        if (dir.lengthSq() < 0.04) dir.set(0, 0, 1)
+        dir.normalize()
+        rabbit.position.set(bush.x + dir.x * 0.9, 0, bush.z + dir.z * 0.9)
+        rabbit.visible = true
+        rabbit.userData.peek.visible = false
+        state.hidden = false
+        state.fleeing = false
+        state.fleeLeft = 0
+        state.from.set(rabbit.position.x, 0, rabbit.position.z)
+        const out = meadowClamp(bush.x + dir.x * 1.7, bush.z + dir.z * 1.7)
+        state.to.set(out.x, 0, out.z)
+        state.jumpH = 0.4
+        state.jumpDur = 0.42
+        state.airT = 0
+        state.mode = 'air'
+        state.facing = Math.atan2(dir.x, dir.z)
+        state.body.scale.set(1, 1, 1)
+      }
+
+      function updateEars(state, time, flop) {
+        const wiggle = Math.sin(time * 3.3 + state.phase) * 0.055 + Math.sin(time * 10.2 + state.phase) * 0.012
+        state.earL.rotation.z = 0.3 + wiggle
+        state.earR.rotation.z = -0.24 - wiggle * 0.85
+        state.earL.rotation.x = -0.22 + flop
+        state.earR.rotation.x = -0.18 + flop
+      }
+
+      function swingLegs(state, lift) {
+        state.frontL.rotation.x = 0.38 * lift
+        state.frontR.rotation.x = 0.3 * lift
+        state.backL.rotation.x = -0.7 * lift
+        state.backR.rotation.x = -0.62 * lift
+      }
+
+      function updateFace(state, time, dt) {
+        if (time > state.nextLook) {
+          state.look = (Math.random() - 0.5) * (state.fleeing ? 0.15 : 0.75)
+          state.nextLook = time + 1.7 + Math.random() * 3.1
+        }
+        state.head.rotation.y += (state.look - state.head.rotation.y) * (1 - Math.exp(-3.2 * dt))
+        state.head.rotation.x = Math.sin(time * 0.45 + state.phase) * 0.035 + (state.mode === 'air' ? -0.1 : 0)
+        state.head.rotation.z = Math.sin(time * 0.55 + state.phase) * 0.025
+        const gate = Math.sin(time * 1.55 + state.phase) > 0.62
+        const twitch = gate ? 1 + (0.5 + 0.5 * Math.sin(time * 24 + state.phase)) * 0.22 : 1
+        state.nose.scale.set(1, twitch, 1)
+        if (state.blink > 0) {
+          state.blink -= dt
+          const closed = state.blink > 0.05
+          state.eyeL.scale.y = closed ? 0.12 : 1
+          state.eyeR.scale.y = closed ? 0.12 : 1
+        } else if (Math.random() < dt * 0.38) {
+          state.blink = 0.13
+        }
+      }
+
+      function updateButterfly(bug, time) {
+        const spec = bug.userData.spec
+        const t = time * spec.speed + spec.phase
+        const x = spec.cx + Math.sin(t) * spec.rx
+        const z = spec.cz + Math.sin(t * 0.8 + 1.2) * spec.rz
+        const y = spec.cy + Math.sin(t * 1.7) * 0.28 + Math.sin(t * 0.6) * 0.12
+        const nextX = spec.cx + Math.sin(t + 0.08) * spec.rx
+        const nextZ = spec.cz + Math.sin((t + 0.08) * 0.8 + 1.2) * spec.rz
+        bug.position.set(x, y, z)
+        bug.rotation.y = Math.atan2(nextX - x, nextZ - z)
+        bug.rotation.z = clamp(-(nextX - x) * 1.4, -0.35, 0.35)
+        bug.rotation.x = -0.12
+        const flap = 0.35 + Math.sin(time * 14 + spec.phase) * 0.55
+        bug.userData.wings[0].rotation.z = flap
+        bug.userData.wings[1].rotation.z = -flap
+      }
+
+      function meadowClamp(x, z) {
+        const maxR = 6.3
+        const len = Math.hypot(x, z)
+        if (len > maxR) {
+          x *= maxR / len
+          z *= maxR / len
+        }
+        const dx = x - TREE.x
+        const dz = z - TREE.z
+        const d = Math.hypot(dx, dz)
+        if (d < 1.35) {
+          const k = 1.35 / Math.max(d, 0.001)
+          x = TREE.x + dx * k
+          z = TREE.z + dz * k
+        }
+        return { x, z }
+      }
+
+      function paint(target, t, a, b, c) {
+        colorA.set(a)
+        colorB.set(b)
+        colorC.set(c)
+        if (t <= 0.5) target.copy(colorA).lerp(colorB, smooth(t * 2))
+        else target.copy(colorB).lerp(colorC, smooth((t - 0.5) * 2))
+      }
+    }
+
+    function makeEar(THREE, fur, inner, scaleY) {
+      const pivot = new THREE.Group()
+      const height = 2.7 + (scaleY - 5.6) * 0.45
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), fur)
+      ear.scale.set(1.15, height, 0.52)
+      ear.position.y = 0.09 * height
+      const pink = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), inner)
+      pink.scale.set(0.72, height * 0.72, 0.32)
+      pink.position.set(0, 0.09 * height * 0.92, 0.03)
+      pivot.add(ear, pink)
+      return pivot
+    }
+
+    function makeWhiskers(THREE, material) {
+      const group = new THREE.Group()
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        0, 0, 0, 0.16, 0.02, 0.03,
+        0, 0, 0, 0.18, 0, 0.01,
+        0, 0, 0, 0.15, -0.02, 0.04
+      ]), 3))
+      const right = new THREE.LineSegments(geo, material)
+      const left = new THREE.LineSegments(geo, material)
+      left.scale.x = -1
+      group.add(right, left)
+      return group
+    }
+
+    function butterflyWing() {
+      const shape = new THREE.Shape()
+      shape.moveTo(0, 0)
+      shape.bezierCurveTo(0.05, 0.07, 0.15, 0.11, 0.19, 0.035)
+      shape.bezierCurveTo(0.23, -0.02, 0.15, -0.1, 0.07, -0.075)
+      shape.bezierCurveTo(0.035, -0.06, 0.012, -0.02, 0, 0)
+      return new THREE.ShapeGeometry(shape)
+    }
+
+    function buildGrass(THREE, count) {
+      const plane = new THREE.PlaneGeometry(0.12, 0.56, 1, 3)
+      plane.translate(0, 0.28, 0)
+      const bend = plane.attributes.position
+      for (let i = 0; i < bend.count; i++) {
+        const y = bend.getY(i)
+        bend.setZ(i, (y / 0.5) ** 2 * 0.07)
+      }
+      const crossed = plane.clone()
+      crossed.rotateY(Math.PI / 2)
+      const bases = [plane, crossed]
+      let vertexCount = 0
+      let indexCount = 0
+      bases.forEach((geo) => {
+        vertexCount += geo.attributes.position.count
+        indexCount += geo.index.count
+      })
+      const positions = new Float32Array(count * vertexCount * 3)
+      const tips = new Float32Array(count * vertexCount)
+      const offsets = new Float32Array(count * vertexCount * 3)
+      const phases = new Float32Array(count * vertexCount)
+      const shades = new Float32Array(count * vertexCount)
+      const indices = new Uint32Array(count * indexCount)
+      const basePos = bases.map((geo) => geo.attributes.position.array)
+      const baseUv = bases.map((geo) => geo.attributes.uv.array)
+      const baseIndex = bases.map((geo) => geo.index.array)
+      const perBlade = vertexCount
+
+      for (let i = 0; i < count; i++) {
+        let x = 0
+        let z = 0
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const a = Math.random() * Math.PI * 2
+          const r = Math.sqrt(Math.random()) * 12.2
+          x = Math.cos(a) * r
+          z = Math.sin(a) * r
+          if (Math.hypot(x + 3.6, z + 1.2) > 0.95) break
+        }
+        const rot = Math.random() * Math.PI
+        const c = Math.cos(rot)
+        const s = Math.sin(rot)
+        const sc = 0.42 + Math.random() ** 0.65 * 1.05
+        const leanX = (Math.random() - 0.5) * 0.18
+        const leanZ = (Math.random() - 0.5) * 0.18
+        const phase = Math.random() * Math.PI * 2
+        const shade = Math.random()
+        let written = 0
+        let indexWritten = 0
+        let baseVertex = 0
+        for (let b = 0; b < bases.length; b++) {
+          const pos = basePos[b]
+          const uv = baseUv[b]
+          const index = baseIndex[b]
+          const vCount = pos.length / 3
+          for (let v = 0; v < vCount; v++) {
+            const px = pos[v * 3] * sc
+            const py = pos[v * 3 + 1] * sc
+            const pz = pos[v * 3 + 2] * sc
+            const rx = px * c - pz * s
+            const rz = px * s + pz * c
+            const o = (i * perBlade + written) * 3
+            positions[o] = rx + x + py * leanX
+            positions[o + 1] = py
+            positions[o + 2] = rz + z + py * leanZ
+            offsets[o] = x
+            offsets[o + 1] = 0
+            offsets[o + 2] = z
+            tips[i * perBlade + written] = uv[v * 2 + 1]
+            phases[i * perBlade + written] = phase
+            shades[i * perBlade + written] = shade
+            written++
+          }
+          for (let k = 0; k < index.length; k++) {
+            indices[i * indexCount + indexWritten] = index[k] + i * perBlade + baseVertex
+            indexWritten++
+          }
+          baseVertex += vCount
+        }
+      }
+
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+      geo.setAttribute('offset', new THREE.BufferAttribute(offsets, 3))
+      geo.setAttribute('aTip', new THREE.BufferAttribute(tips, 1))
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1))
+      geo.setAttribute('aShade', new THREE.BufferAttribute(shades, 1))
+      geo.setIndex(new THREE.BufferAttribute(indices, 1))
+      geo.computeBoundingSphere()
+      geo.boundingSphere.radius += 1
+      return geo
+    }
+
+    function paintGround() {
+      const c = document.createElement('canvas')
+      c.width = 512
+      c.height = 512
+      const g = c.getContext('2d')
+      g.fillStyle = '#5b9a44'
+      g.fillRect(0, 0, 512, 512)
+      for (let i = 0; i < 6500; i++) {
+        const x = Math.random() * 512
+        const y = Math.random() * 512
+        g.strokeStyle = Math.random() > 0.5 ? 'rgba(104, 176, 68, 0.45)' : 'rgba(36, 96, 34, 0.32)'
+        g.beginPath()
+        g.moveTo(x, y)
+        g.lineTo(x + (Math.random() - 0.5) * 2, y - 3 - Math.random() * 5)
+        g.stroke()
+      }
+      const tex = new THREE.CanvasTexture(c)
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+      tex.repeat.set(10, 10)
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 4
+      return tex
+    }
+
+    function barkTexture() {
+      const c = document.createElement('canvas')
+      c.width = 128
+      c.height = 256
+      const g = c.getContext('2d')
+      g.fillStyle = '#7a5236'
+      g.fillRect(0, 0, 128, 256)
+      g.strokeStyle = 'rgba(58, 32, 18, 0.5)'
+      g.lineWidth = 2
+      for (let i = 0; i < 16; i++) {
+        const x = (i / 16) * 128
+        g.beginPath()
+        g.moveTo(x, 0)
+        g.bezierCurveTo(x + 7, 80, x - 8, 160, x + 2, 256)
+        g.stroke()
+      }
+      const tex = new THREE.CanvasTexture(c)
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+      tex.colorSpace = THREE.SRGBColorSpace
+      return tex
+    }
+
+    function ringTexture() {
+      const c = document.createElement('canvas')
+      c.width = 256
+      c.height = 256
+      const g = c.getContext('2d')
+      g.fillStyle = '#c4a06a'
+      g.fillRect(0, 0, 256, 256)
+      g.strokeStyle = 'rgba(110, 70, 36, 0.55)'
+      g.lineWidth = 2
+      for (let i = 1; i <= 9; i++) {
+        g.beginPath()
+        g.arc(128, 128, i * 12, 0, Math.PI * 2)
+        g.stroke()
+      }
+      g.fillStyle = '#8a5a32'
+      g.beginPath()
+      g.arc(128, 128, 6, 0, Math.PI * 2)
+      g.fill()
+      const tex = new THREE.CanvasTexture(c)
+      tex.colorSpace = THREE.SRGBColorSpace
+      return tex
+    }
+
+    function glowTexture() {
+      const c = document.createElement('canvas')
+      c.width = 256
+      c.height = 256
+      const g = c.getContext('2d')
+      const grd = g.createRadialGradient(128, 128, 8, 128, 128, 128)
+      grd.addColorStop(0, 'rgba(255, 246, 214, 0.95)')
+      grd.addColorStop(0.28, 'rgba(255, 214, 130, 0.55)')
+      grd.addColorStop(0.6, 'rgba(255, 160, 70, 0.12)')
+      grd.addColorStop(1, 'rgba(255, 150, 60, 0)')
+      g.fillStyle = grd
+      g.fillRect(0, 0, 256, 256)
+      return new THREE.CanvasTexture(c)
+    }
+
+    function chainVisible(object) {
+      let node = object
+      while (node) {
+        if (node.visible === false) return false
+        node = node.parent
+      }
+      return true
+    }
+
+    function dampAngle(current, target, lambda, dt) {
+      let diff = target - current
+      while (diff > Math.PI) diff -= Math.PI * 2
+      while (diff < -Math.PI) diff += Math.PI * 2
+      return current + diff * (1 - Math.exp(-lambda * dt))
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t
+    }
+
+    function smooth(x) {
+      const k = clamp(x, 0, 1)
+      return k * k * (3 - 2 * k)
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v))
+    }
+  </script>
+</body>
+</html>

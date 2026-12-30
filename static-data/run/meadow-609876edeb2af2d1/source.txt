@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Волшебная поляна с зайцами</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  canvas{display:block}
+  #title{position:fixed;top:18px;left:22px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
+  #title h1{margin:0;font-size:26px;font-weight:700;letter-spacing:.3px}
+  #title p{margin:4px 0 0;font-size:14px;opacity:.9}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:22px 24px 20px;display:flex;align-items:center;justify-content:center;gap:16px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.4));flex-wrap:wrap}
+  #ui label{font-size:15px;font-weight:600}
+  #time{width:min(420px,70vw);accent-color:#ffb347;cursor:pointer}
+  #tlabel{min-width:110px;font-size:15px;font-weight:600;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.18);text-align:center}
+  #quote{position:fixed;left:50%;bottom:110px;transform:translate(-50%,20px);width:min(600px,88vw);box-sizing:border-box;padding:18px 22px;border-radius:18px;background:rgba(255,255,255,.9);color:#2b2b2b;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .5s ease,transform .5s ease;text-align:center}
+  #quote.show{opacity:1;transform:translate(-50%,0)}
+  #quote .qt{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#6a8f3a;font-weight:700;margin-bottom:6px}
+  #quote .qx{font-size:18px;line-height:1.45;font-style:italic}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="title">
+  <h1>Волшебная поляна</h1>
+  <p>Кликните на зайца, дерево, цветок, облако или солнце</p>
+</div>
+
+<div id="quote"><div class="qt"></div><div class="qx"></div></div>
+
+<div id="ui">
+  <label for="time">Время суток</label>
+  <input id="time" type="range" min="0" max="100" value="0">
+  <span id="tlabel">День</span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- Renderer / scene / camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xbfe6ff, 35, 130);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
+const camLook = new THREE.Vector3(0, 1.6, 0);
+camera.position.set(0, 4.2, 15);
+camera.lookAt(camLook);
+
+const pickables = [];
+const par = { x: 0, y: 0 };
+
+// ---------- Sky ----------
+const skyU = {
+  uTop: { value: new THREE.Color(0x4a9be8) },
+  uHorizon: { value: new THREE.Color(0xbfe6ff) },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uGlow: { value: new THREE.Color(0xfff2c0) },
+  uGlowAmt: { value: 1 }
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(300, 32, 16),
+  new THREE.ShaderMaterial({
+    uniforms: skyU,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSunDir;
+      uniform vec3 uGlow; uniform float uGlowAmt; varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y, 0.0, 1.0);
+        vec3 c = mix(uHorizon, uTop, pow(h, 0.5));
+        float s = max(dot(d, normalize(uSunDir)), 0.0);
+        c += uGlow * (pow(s, 6.0) * 0.6 + pow(s, 64.0) * 0.8) * uGlowAmt;
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  })
+);
+scene.add(sky);
+
+// Stars
+const starPos = new Float32Array(900 * 3);
+for (let i = 0; i < 900; i++) {
+  const y = Math.random() * 0.9 + 0.08;
+  const a = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(1 - y * y) * 280;
+  starPos.set([Math.cos(a) * r, y * 280, Math.sin(a) * r], i * 3);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.8, sizeAttenuation: false, transparent: true, opacity: 0, fog: false });
+scene.add(new THREE.Points(starGeo, starMat));
+
+// ---------- Lights ----------
+const hemi = new THREE.HemisphereLight(0xdff3ff, 0x5a7a3a, 0.9);
+scene.add(hemi);
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.2);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+Object.assign(sunLight.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 120 });
+sunLight.shadow.bias = -0.0008;
+sunLight.shadow.normalBias = 0.03;
+scene.add(sunLight, sunLight.target);
+
+// Sun visual
+function radialTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,0.5)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const sunGroup = new THREE.Group();
+const sunVis = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d0, fog: false }));
+const sunGlowMat = new THREE.SpriteMaterial({ map: radialTex(), color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+const sunGlow = new THREE.Sprite(sunGlowMat);
+sunGlow.scale.setScalar(90);
+sunGroup.add(sunVis, sunGlow);
+sunGroup.userData = { info: 'Солнце', quote: 'Солнце не спешит, но успевает согреть всё вокруг.' };
+scene.add(sunGroup);
+pickables.push(sunGroup);
+
+// ---------- Ground ----------
+const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 64), new THREE.MeshLambertMaterial({ color: 0x6cb246 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+for (let i = 0; i < 6; i++) {
+  const p = new THREE.Mesh(new THREE.CircleGeometry(rand(2, 4), 24), new THREE.MeshLambertMaterial({ color: 0x5a9c3a }));
+  p.rotation.x = -Math.PI / 2;
+  p.position.set(rand(-10, 10), 0.01 * (i + 1), rand(-8, 8));
+  p.receiveShadow = true;
+  scene.add(p);
+}
+
+// ---------- Shared materials/geometries ----------
+const SPH = new THREE.SphereGeometry(1, 20, 14);
+const M = {
+  bark: new THREE.MeshLambertMaterial({ color: 0x6b4a2b }),
+  stump: new THREE.MeshLambertMaterial({ color: 0x9a7048 }),
+  stumpTop: new THREE.MeshLambertMaterial({ color: 0xe0b97f }),
+  leaf: [0x2f8f3a, 0x3aa046, 0x2a7d35].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true })),
+  rock: [0x8c8a86, 0x9b968d, 0x7a7872].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true })),
+  bush: [0x2d7a33, 0x348a3b, 0x27692c].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true })),
+  stem: new THREE.MeshLambertMaterial({ color: 0x3f8f2e }),
+  petal: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+  center: new THREE.MeshLambertMaterial({ color: 0xffd23a }),
+  tulip: [0xe63946, 0xff7aa2, 0xffd166, 0xff8c42].map(c => new THREE.MeshLambertMaterial({ color: c }))
+};
+
+// ---------- Tree ----------
+function makeTree(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 4.2, 10), M.bark);
+  trunk.position.y = 2.1; trunk.castShadow = true; g.add(trunk);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.27 + 0.3;
+    const dir = new THREE.Vector3(Math.cos(a), 0.9, Math.sin(a)).normalize();
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 2, 6), M.bark);
+    b.position.set(Math.cos(a) * 0.7, 3.4 + i * 0.25, Math.sin(a) * 0.7);
+    b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    b.castShadow = true; g.add(b);
+  }
+  const crown = new THREE.Group();
+  crown.position.y = 5.6;
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(1.0, 1.6), 1), M.leaf[i % 3]);
+    const a = Math.random() * Math.PI * 2, r = rand(0, 2.2);
+    m.position.set(Math.cos(a) * r, rand(-0.3, 1.2) + (i < 3 ? -0.4 : 0), Math.sin(a) * r);
+    m.castShadow = true; m.receiveShadow = true;
+    crown.add(m);
+  }
+  g.add(crown);
+  g.position.set(x, 0, z);
+  g.userData = { info: 'Дерево', quote: 'Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее.' };
+  scene.add(g); pickables.push(g);
+  return { g, crown };
+}
+const tree = makeTree(5.5, -6.5);
+
+// ---------- Stump ----------
+{
+  const g = new THREE.Group();
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.7, 14), M.stump);
+  s.position.y = 0.35; s.castShadow = true; s.receiveShadow = true; g.add(s);
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.04, 14), M.stumpTop);
+  t.position.y = 0.71; g.add(t);
+  g.position.set(2.2, 0, -2.6);
+  g.userData = { info: 'Пень', quote: 'Старый пень помнит всё, что забыла трава.' };
+  scene.add(g); pickables.push(g);
+}
+
+// ---------- Rocks ----------
+function makeRock(x, z, s) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), M.rock[Math.floor(Math.random() * 3)]);
+  m.scale.set(1, rand(0.6, 0.85), rand(0.9, 1.2));
+  m.position.y = s * 0.45;
+  m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+  m.castShadow = true; m.receiveShadow = true;
+  g.add(m);
+  if (Math.random() < 0.6) {
+    const m2 = new THREE.Mesh(new THREE.DodecahedronGeometry(s * 0.5, 0), M.rock[Math.floor(Math.random() * 3)]);
+    m2.position.set(s * 1.1, s * 0.22, s * 0.3); m2.castShadow = true; m2.receiveShadow = true; g.add(m2);
+  }
+  g.position.set(x, 0, z);
+  g.userData = { info: 'Камни', quote: 'Камень молчит, но слышит каждый шаг по лугу.' };
+  scene.add(g); pickables.push(g);
+}
+[[-7, 2.5, 0.9], [-6.2, 4.2, 0.6], [7.5, 2.2, 1.2], [6.4, 4.6, 0.6], [-3.6, -5.5, 0.8]].forEach(r => makeRock(r[0], r[1], r[2]));
+
+// ---------- Bushes ----------
+const BUSH = { x: -5, z: -2 };
+function makeBush(x, z, s, n = 8) {
+  const g = new THREE.Group();
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.55, 0.85), 1), M.bush[i % 3]);
+    const a = Math.random() * Math.PI * 2, r = rand(0, 0.9);
+    m.position.set(Math.cos(a) * r, rand(0.5, 0.8), Math.sin(a) * r);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  }
+  g.scale.setScalar(s);
+  g.position.set(x, 0, z);
+  g.userData = { info: 'Куст', quote: 'В кусте всегда прячется чья-то маленькая тайна.' };
+  scene.add(g); pickables.push(g);
+}
+makeBush(BUSH.x, BUSH.z, 1.5, 11);
+makeBush(8.5, -1.5, 1.1);
+makeBush(-9, -7, 1.2);
+makeBush(1, -9, 1.0);
+
+// ---------- Flowers ----------
+const stemGeo = new THREE.CylinderGeometry(0.02, 0.025, 1, 4); stemGeo.translate(0, 0.5, 0);
+const petalGeo = new THREE.SphereGeometry(0.1, 8, 6);
+const centerGeo = new THREE.SphereGeometry(0.07, 8, 6);
+const cupGeo = new THREE.SphereGeometry(0.09, 10, 8);
+const leafGeo = new THREE.SphereGeometry(0.1, 6, 4);
+
+function placeRing() {
+  const r = rand(3.5, 12), a = Math.random() * Math.PI * 2;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+function makeDaisy(x, z) {
+  const g = new THREE.Group();
+  const h = rand(0.35, 0.6);
+  const stem = new THREE.Mesh(stemGeo, M.stem); stem.scale.set(1, h, 1); g.add(stem);
+  const head = new THREE.Group(); head.position.y = h;
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * Math.PI * 2;
+    const p = new THREE.Mesh(petalGeo, M.petal);
+    p.scale.set(1.3, 0.25, 0.6);
+    p.position.set(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1);
+    p.rotation.y = -a;
+    head.add(p);
+  }
+  head.add(new THREE.Mesh(centerGeo, M.center));
+  g.add(head);
+  g.position.set(x, 0, z); g.rotation.y = Math.random() * 6;
+  g.userData = { info: 'Ромашка', quote: 'Ромашка гадает: любит — не любит, а лето отвечает само.' };
+  scene.add(g); pickables.push(g);
+}
+function makeTulip(x, z) {
+  const g = new THREE.Group();
+  const h = rand(0.45, 0.7);
+  const stem = new THREE.Mesh(stemGeo, M.stem); stem.scale.set(1, h, 1); g.add(stem);
+  const leaf = new THREE.Mesh(leafGeo, M.stem); leaf.scale.set(0.7, 0.25, 0.25); leaf.position.set(0.08, h * 0.3, 0); leaf.rotation.z = -0.4; g.add(leaf);
+  const cup = new THREE.Mesh(cupGeo, M.tulip[Math.floor(Math.random() * M.tulip.length)]);
+  cup.scale.set(1, 1.4, 1); cup.position.y = h + 0.1; g.add(cup);
+  g.position.set(x, 0, z); g.rotation.y = Math.random() * 6;
+  g.userData = { info: 'Тюльпан', quote: 'Тюльпан раскрывается только тому, кто умеет ждать солнца.' };
+  scene.add(g); pickables.push(g);
+}
+for (let i = 0; i < 45; i++) { const [x, z] = placeRing(); makeDaisy(x, z); }
+for (let i = 0; i < 30; i++) { const [x, z] = placeRing(); makeTulip(x, z); }
+
+// ---------- Grass (instanced, sways in wind) ----------
+const GN = 11000;
+const bladeGeo = new THREE.PlaneGeometry(0.08, 0.6, 1, 3);
+bladeGeo.translate(0, 0.3, 0);
+{
+  const p = bladeGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y / 0.6 * 0.8)); }
+}
+const grass = new THREE.InstancedMesh(bladeGeo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), GN);
+grass.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+const gData = [];
+const tmpCol = new THREE.Color();
+for (let i = 0; i < GN; i++) {
+  const r = 14 * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2;
+  const d = { x: Math.cos(a) * r, z: Math.sin(a) * r, ry: Math.random() * Math.PI * 2, hs: rand(0.6, 1.5), ph: rand(0, 6.28), bend: rand(0.5, 1) };
+  gData.push(d);
+  tmpCol.setHSL(rand(0.22, 0.3), rand(0.45, 0.6), rand(0.25, 0.4));
+  grass.setColorAt(i, tmpCol);
+}
+scene.add(grass);
+const dm = new THREE.Object3D();
+function updateGrass(t) {
+  for (let i = 0; i < GN; i++) {
+    const d = gData[i];
+    const gust = Math.max(0, Math.sin(t * 0.25 + d.x * 0.05)) * 0.2;
+    const w = Math.sin(t * 1.3 + d.x * 0.4 + d.z * 0.3) * 0.25 + Math.sin(t * 2.6 + d.x * 1.1 - d.z * 0.5 + d.ph) * 0.08 + gust;
+    dm.position.set(d.x, 0, d.z);
+    dm.rotation.set(w * 0.5 * d.bend, d.ry, -w * d.bend);
+    dm.scale.set(1, d.hs, 1);
+    dm.updateMatrix();
+    grass.setMatrixAt(i, dm.matrix);
+  }
+  grass.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- Clouds ----------
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+const clouds = [];
+for (let i = 0; i < 8; i++) {
+  const g = new THREE.Group();
+  const n = 5 + Math.floor(Math.random() * 3);
+  for (let k = 0; k < n; k++) {
+    const m = new THREE.Mesh(SPH, cloudMat);
+    m.position.set(-2.5 + k * 1.1 + rand(-0.3, 0.3), rand(-0.2, 0.5), rand(-0.5, 0.5));
+    m.scale.set(rand(1.1, 1.8), rand(0.8, 1.1), rand(1, 1.4));
+    g.add(m);
+  }
+  g.scale.setScalar(2.2);
+  g.position.set(rand(-80, 80), rand(20, 30), rand(-70, -25));
+  g.userData = { info: 'Облако', quote: 'Облака — мечты неба, которые путешествуют без спешки.' };
+  scene.add(g); pickables.push(g);
+  clouds.push({ g, v: rand(0.4, 1.0) });
+}
+
+// ---------- Butterflies ----------
+const bodyGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.14, 4); bodyGeo.rotateX(Math.PI / 2);
+const wingGeoL = new THREE.PlaneGeometry(0.2, 0.16); wingGeoL.translate(0.1, 0, 0);
+const wingGeoR = new THREE.PlaneGeometry(0.2, 0.16); wingGeoR.translate(-0.1, 0, 0);
+const bfs = [];
+const bfColors = [0xff8fb1, 0xffd23f, 0x7ecbff, 0xffa64d, 0xc49bff, 0xffffff];
+for (let i = 0; i < 6; i++) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: bfColors[i], side: THREE.DoubleSide });
+  g.add(new THREE.Mesh(bodyGeo, M.bark));
+  const pL = new THREE.Group(); pL.add(new THREE.Mesh(wingGeoL, mat));
+  const pR = new THREE.Group(); pR.add(new THREE.Mesh(wingGeoR, mat));
+  g.add(pL, pR);
+  g.userData = { info: 'Бабочка', quote: 'Бабочка не знает маршрута, но её полёт — это танец.' };
+  scene.add(g); pickables.push(g);
+  bfs.push({ g, pL, pR, w: rand(0.25, 0.45), p: rand(0, 6.28), q: rand(0, 6.28), rx: rand(2, 4.5), rz: rand(1.5, 3), cx: rand(-7, 7), cy: rand(1.3, 3.2), cz: rand(-3, 4), ph: rand(0, 6.28) });
+}
+const tmpV = new THREE.Vector3(), tmpN = new THREE.Vector3();
+function bfPos(b, t, out) {
+  const a = b.w * t + b.p;
+  return out.set(b.cx + b.rx * Math.cos(a), b.cy + 0.5 * Math.sin(2 * a + b.q), b.cz + b.rz * Math.sin(a));
+}
+
+// ---------- Hares ----------
+const matBlack = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+const matPink = new THREE.MeshLambertMaterial({ color: 0xf08fa0 });
+const matInner = new THREE.MeshLambertMaterial({ color: 0xf5a9b8 });
+function buildHare(color) {
+  const fur = new THREE.MeshLambertMaterial({ color });
+  const belly = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45) });
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  const add = (parent, mat, p, s) => {
+    const m = new THREE.Mesh(SPH, mat);
+    m.position.set(p[0], p[1], p[2]); m.scale.set(s[0], s[1], s[2]);
+    m.castShadow = true; parent.add(m); return m;
+  };
+  add(body, fur, [0, 0.5, 0], [0.5, 0.46, 0.6]);
+  add(body, belly, [0, 0.42, 0.06], [0.36, 0.34, 0.42]);
+  add(body, belly, [0, 0.62, -0.58], [0.14, 0.14, 0.14]);
+  add(body, fur, [-0.2, 0.2, -0.2], [0.17, 0.22, 0.3]);
+  add(body, fur, [0.2, 0.2, -0.2], [0.17, 0.22, 0.3]);
+  add(body, fur, [-0.2, 0.06, -0.36], [0.13, 0.07, 0.24]);
+  add(body, fur, [0.2, 0.06, -0.36], [0.13, 0.07, 0.24]);
+  add(body, fur, [-0.13, 0.2, 0.3], [0.09, 0.2, 0.09]);
+  add(body, fur, [0.13, 0.2, 0.3], [0.09, 0.2, 0.09]);
+  const head = new THREE.Group(); head.position.set(0, 0.98, 0.4); body.add(head);
+  add(head, fur, [0, 0, 0], [0.3, 0.28, 0.3]);
+  add(head, belly, [0, -0.08, 0.16], [0.18, 0.14, 0.18]);
+  const nose = add(head, matPink, [0, -0.03, 0.3], [0.06, 0.05, 0.05]);
+  add(head, matBlack, [-0.12, 0.05, 0.25], [0.045, 0.05, 0.04]);
+  add(head, matBlack, [0.12, 0.05, 0.25], [0.045, 0.05, 0.04]);
+  const ears = [];
+  for (const side of [-1, 1]) {
+    const pv = new THREE.Group();
+    pv.position.set(side * 0.12, 0.2, -0.04);
+    pv.rotation.x = -0.15;
+    pv.userData.side = side;
+    head.add(pv);
+    add(pv, fur, [0, 0.2, 0], [0.08, 0.2, 0.035]);
+    add(pv, matInner, [0, 0.2, 0.012], [0.05, 0.16, 0.02]);
+    ears.push(pv);
+  }
+  return { group: g, body, head, ears, nose };
+}
+
+class Hare {
+  constructor({ name, quote, home, scale, color, canFlee }) {
+    this.parts = buildHare(color);
+    this.g = this.parts.group;
+    this.base = scale;
+    this.g.scale.setScalar(scale);
+    this.home = new THREE.Vector3(home[0], 0, home[1]);
+    this.g.position.copy(this.home);
+    this.g.userData = { info: name, quote, hare: this, canFlee };
+    this.canFlee = canFlee;
+    scene.add(this.g);
+    pickables.push(this.g);
+    this.state = 'idle';
+    this.timer = rand(0.5, 2.5);
+    this.hop = null;
+    this.queue = [];
+    this.squash = 0;
+    this.hideT = 0;
+    this.yaw = 0;
+    this.targetYaw = 0;
+    this.headYaw = 0;
+    this.headTarget = 0;
+    this.headTimer = rand(1, 3);
+    this.kick = 0;
+    this.kickTimer = rand(2, 5);
+    this.phase = rand(0, 10);
+  }
+  nextSpot(cx, cz) {
+    const a = Math.random() * Math.PI * 2, d = rand(0.6, 1.1) * (0.8 + 0.4 * this.base);
+    let x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    if ((x - this.home.x) ** 2 + (z - this.home.z) ** 2 > 2.4 ** 2) {
+      x = cx + (this.home.x - cx) * 0.8;
+      z = cz + (this.home.z - cz) * 0.8;
+    }
+    return { x, z };
+  }
+  hopDur() { return 0.45 + 0.15 * this.base; }
+  hopH() { return 0.4 + 0.25 * this.base; }
+  beginHop(tx, tz, dur, h) {
+    const p = this.g.position;
+    this.hop = { x0: p.x, z0: p.z, x1: tx, z1: tz, t: 0, dur, h };
+    const dx = tx - p.x, dz = tz - p.z;
+    if (dx * dx + dz * dz > 1e-5) this.targetYaw = Math.atan2(dx, dz);
+  }
+  startIdle() {
+    this.state = 'hop';
+    const n = 1 + Math.floor(Math.random() * 3);
+    this.queue = [];
+    let cx = this.g.position.x, cz = this.g.position.z;
+    for (let i = 0; i < n; i++) {
+      const p = this.nextSpot(cx, cz);
+      this.queue.push({ x: p.x, z: p.z, dur: this.hopDur(), h: this.hopH() });
+      cx = p.x; cz = p.z;
+    }
+    const f = this.queue.shift();
+    this.beginHop(f.x, f.z, f.dur, f.h);
+  }
+  flee(bx, bz) {
+    if (this.state === 'hidden' || this.state === 'flee') return;
+    const p = this.g.position;
+    const N = 4;
+    this.queue = [];
+    for (let i = 1; i <= N; i++) {
+      const u = i / N;
+      this.queue.push({
+        x: lerp(p.x, bx, u) + (i < N ? rand(-0.15, 0.15) : 0),
+        z: lerp(p.z, bz, u) + (i < N ? rand(-0.15, 0.15) : 0),
+        dur: 0.32, h: 0.9
+      });
+    }
+    this.state = 'flee';
+    this.hop = null;
+    p.y = 0;
+    const f = this.queue.shift();
+    this.beginHop(f.x, f.z, f.dur, f.h);
+  }
+  update(dt, t) {
+    if (this.state === 'hidden') {
+      this.hideT -= dt;
+      if (this.hideT <= 0) {
+        this.g.visible = true;
+        this.g.position.copy(this.home);
+        this.g.position.y = 0;
+        this.state = 'idle';
+        this.timer = 2;
+      }
+      return;
+    }
+    const P = this.parts, ph = this.phase;
+    // head turns
+    this.headTimer -= dt;
+    if (this.headTimer <= 0) { this.headTarget = rand(-0.7, 0.7); this.headTimer = rand(2, 5); }
+    this.headYaw += (this.headTarget - this.headYaw) * Math.min(1, dt * 2.5);
+    P.head.rotation.y = this.headYaw + Math.sin(t * 1.7 + ph) * 0.03;
+    // ear twitches
+    this.kickTimer -= dt;
+    if (this.kickTimer <= 0) { this.kick = 1; this.kickTimer = rand(2, 6); }
+    this.kick = Math.max(0, this.kick - dt * 3);
+    const scared = this.state === 'flee' ? 0.35 : 0;
+    P.ears.forEach((pv, i) => {
+      const s = pv.userData.side;
+      pv.rotation.z = s * 0.12 + Math.sin(t * 3 + ph + i * 1.3) * 0.08 + (i === 0 ? this.kick : this.kick * 0.5) * 0.4 * s;
+      pv.rotation.x = -0.15 - scared;
+    });
+    // nose twitch
+    const k = 1 + Math.sin(t * 15 + ph) * 0.12;
+    P.nose.scale.set(0.06 * k, 0.05 * k, 0.05 * k);
+
+    // movement
+    if (this.hop) {
+      const h = this.hop;
+      h.t += dt;
+      const u = Math.min(1, h.t / h.dur);
+      this.g.position.set(lerp(h.x0, h.x1, u), h.h * 4 * u * (1 - u), lerp(h.z0, h.z1, u));
+      P.body.rotation.x = -Math.sin(u * Math.PI) * 0.22;
+      if (u >= 1) {
+        this.hop = null;
+        this.squash = 1;
+        this.g.position.y = 0;
+        P.body.rotation.x = 0;
+        if (this.queue.length) {
+          const n = this.queue.shift();
+          this.beginHop(n.x, n.z, n.dur, n.h);
+        } else if (this.state === 'flee') {
+          this.state = 'hidden';
+          this.g.visible = false;
+          this.hideT = 7;
+        } else {
+          this.state = 'idle';
+          this.timer = rand(1.5, 4);
+        }
+      }
+    } else if (this.state === 'idle') {
+      this.timer -= dt;
+      if (this.timer <= 0) this.startIdle();
+    }
+    // turn smoothly
+    let diff = this.targetYaw - this.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    this.yaw += diff * Math.min(1, dt * 8);
+    this.g.rotation.y = this.yaw;
+    // squash & stretch on landing
+    this.squash = Math.max(0, this.squash - dt * 5);
+    const sq = this.squash * 0.12;
+    this.g.scale.set(this.base * (1 + sq), this.base * (1 - sq), this.base * (1 + sq));
+  }
+}
+
+const hares = [
+  new Hare({ name: 'Большой заяц', quote: 'Большой заяц хранит спокойствие луга.', home: [1.2, 3.2], scale: 1.6, color: 0x9c7351, canFlee: false }),
+  new Hare({ name: 'Средний заяц', quote: 'Заяц-середнячок всегда начеку, но и он любит шелест травы.', home: [-1.8, 1.2], scale: 1.1, color: 0xc9c2b5, canFlee: true }),
+  new Hare({ name: 'Зайчонок', quote: 'Зайчонок уверен: каждый день — самый первый.', home: [3.8, 0.8], scale: 0.6, color: 0xf2ece0, canFlee: false })
+];
+
+// ---------- Time of day ----------
+const KF = {
+  day:    { top: 0x4a9be8, hor: 0xbfe6ff, fog: 0xbfe6ff, sunC: 0xfff4e0, sunI: 2.2, skyC: 0xdff3ff, gndC: 0x5a7a3a, hemiI: 0.9, cloud: 0xffffff, el: 1.0, glow: 0xfff2c0, glowA: 1.0, stars: 0, exp: 1.0, sunVis: 0xfff6d0 },
+  sunset: { top: 0x3d5f9e, hor: 0xff9a5a, fog: 0xf0a070, sunC: 0xffa860, sunI: 1.8, skyC: 0xffc38a, gndC: 0x6b5a3a, hemiI: 0.75, cloud: 0xffc7a0, el: 0.16, glow: 0xff8a40, glowA: 1.6, stars: 0.1, exp: 1.0, sunVis: 0xffb070 },
+  dusk:   { top: 0x111c44, hor: 0x37407a, fog: 0x2b2f5e, sunC: 0x7f8fd0, sunI: 0.5, skyC: 0x5560a0, gndC: 0x2a3a3a, hemiI: 0.5, cloud: 0x5a6a9a, el: -0.1, glow: 0x6070b0, glowA: 0.5, stars: 1, exp: 0.95, sunVis: 0xaab4e8 }
+};
+const colorKeys = ['top', 'hor', 'fog', 'sunC', 'skyC', 'gndC', 'cloud', 'glow', 'sunVis'];
+function sample(t) {
+  const [A, B, u] = t < 0.5 ? [KF.day, KF.sunset, t * 2] : [KF.sunset, KF.dusk, (t - 0.5) * 2];
+  const e = u * u * (3 - 2 * u);
+  const out = {};
+  for (const k in A) {
+    if (colorKeys.includes(k)) out[k] = new THREE.Color(A[k]).lerp(new THREE.Color(B[k]), e);
+    else out[k] = lerp(A[k], B[k], e);
+  }
+  return out;
+}
+function applyTime(tt) {
+  const s = sample(tt);
+  const az = lerp(-0.9, 0.6, tt), el = s.el;
+  const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  skyU.uTop.value.copy(s.top);
+  skyU.uHorizon.value.copy(s.hor);
+  skyU.uGlow.value.copy(s.glow);
+  skyU.uGlowAmt.value = s.glowA;
+  skyU.uSunDir.value.copy(dir);
+  scene.fog.color.copy(s.fog);
+  sunLight.color.copy(s.sunC);
+  sunLight.intensity = s.sunI;
+  sunLight.position.set(dir.x, Math.max(dir.y, 0.15), dir.z).normalize().multiplyScalar(40);
+  hemi.color.copy(s.skyC);
+  hemi.groundColor.copy(s.gndC);
+  hemi.intensity = s.hemiI;
+  renderer.toneMappingExposure = s.exp;
+  sunVis.material.color.copy(s.sunVis);
+  sunGlowMat.color.copy(s.glow);
+  sunGlowMat.opacity = Math.min(1, 0.9 * s.glowA);
+  sunGroup.position.copy(dir).multiplyScalar(200);
+  cloudMat.color.copy(s.cloud);
+  starMat.opacity = s.stars;
+}
+
+// ---------- UI ----------
+let targetT = 0, curT = 0;
+const slider = $('time');
+slider.addEventListener('input', () => {
+  targetT = slider.value / 100;
+  $('tlabel').textContent = targetT < 0.25 ? 'День' : targetT < 0.75 ? 'Закат' : 'Сумерки';
+});
+
+const quoteEl = $('quote');
+let quoteTimer = 0;
+function showQuote(title, text) {
+  quoteEl.querySelector('.qt').textContent = title;
+  quoteEl.querySelector('.qx').textContent = '«' + text + '»';
+  quoteEl.classList.add('show');
+  clearTimeout(quoteTimer);
+  quoteTimer = setTimeout(() => quoteEl.classList.remove('show'), 5200);
+}
+
+// ---------- Picking ----------
+const ray = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  down = null;
+  if (moved > 6) return;
+  mouse.x = (e.clientX / innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(pickables, true);
+  for (const h of hits) {
+    let o = h.object;
+    while (o && !o.userData.info) o = o.parent;
+    if (!o) continue;
+    const hare = o.userData.hare;
+    if (hare && hare.state === 'hidden') continue;
+    showQuote(o.userData.info, o.userData.quote);
+    if (hare && hare.canFlee) hare.flee(BUSH.x, BUSH.z);
+    break;
+  }
+});
+window.addEventListener('pointermove', e => {
+  par.x = (e.clientX / innerWidth) * 2 - 1;
+  par.y = (e.clientY / innerHeight) * 2 - 1;
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Loop ----------
+const clock = new THREE.Clock();
+const tmpNext = new THREE.Vector3();
+applyTime(0);
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  curT += (targetT - curT) * Math.min(1, dt * 4);
+  applyTime(curT);
+
+  updateGrass(t);
+
+  for (const c of clouds) {
+    c.g.position.x += c.v * dt;
+    if (c.g.position.x > 85) c.g.position.x = -85;
+  }
+
+  for (const b of bfs) {
+    bfPos(b, t, tmpV);
+    b.g.position.copy(tmpV);
+    bfPos(b, t + 0.05, tmpN);
+    b.g.lookAt(tmpN);
+    const f = Math.sin(t * 22 + b.ph) * 0.9;
+    b.pL.rotation.z = f;
+    b.pR.rotation.z = -f;
+  }
+
+  for (const h of hares) h.update(dt, t);
+
+  tree.crown.rotation.z = Math.sin(t * 0.8) * 0.015;
+  tree.crown.rotation.x = Math.sin(t * 0.6 + 1) * 0.01;
+
+  camera.position.x += (par.x * 1.5 - camera.position.x) * Math.min(1, dt * 1.5);
+  camera.position.y += ((4.2 - par.y * 0.6) - camera.position.y) * Math.min(1, dt * 1.5);
+  camera.lookAt(camLook);
+
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

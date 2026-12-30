@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Поляна с зайцами</title>
+    <style>
+        :root {
+            --bg: #1a1a2e;
+            --panel-bg: rgba(20, 20, 40, 0.85);
+            --text: #f0e6d3;
+            --accent: #ffd700;
+            --border: rgba(255, 255, 255, 0.25);
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: var(--bg);
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Georgia', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            height: 100vh;
+            width: 100vw;
+        }
+        #container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        #container:active {
+            cursor: grabbing;
+        }
+        #quote-panel {
+            position: fixed;
+            top: 4vh;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: var(--panel-bg);
+            color: var(--text);
+            padding: 18px 28px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            font-size: 1.15rem;
+            line-height: 1.6;
+            max-width: min(90vw, 520px);
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.6s ease, transform 0.6s ease;
+            z-index: 10;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            letter-spacing: 0.03em;
+        }
+        #quote-panel.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+        #quote-panel .author {
+            display: block;
+            margin-top: 6px;
+            font-size: 0.85rem;
+            opacity: 0.7;
+            font-style: italic;
+        }
+        #time-slider-container {
+            position: fixed;
+            bottom: 3.5vh;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 14px 22px 16px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+            min-width: min(90vw, 420px);
+        }
+        #time-slider-container label {
+            color: var(--text);
+            font-size: 0.9rem;
+            white-space: nowrap;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+        }
+        #time-label {
+            color: var(--accent);
+            font-weight: 600;
+            min-width: 70px;
+            text-align: center;
+            font-size: 0.95rem;
+            letter-spacing: 0.05em;
+        }
+        #time-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #87ceeb, #ff8c00, #1a1a3e);
+            outline: none;
+            cursor: pointer;
+        }
+        #time-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fff;
+            border: 3px solid var(--accent);
+            cursor: pointer;
+            box-shadow: 0 2px 12px rgba(255, 215, 0, 0.5);
+            transition: transform 0.2s;
+        }
+        #time-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        #time-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fff;
+            border: 3px solid var(--accent);
+            cursor: pointer;
+            box-shadow: 0 2px 12px rgba(255, 215, 0, 0.5);
+        }
+        #hint {
+            position: fixed;
+            bottom: calc(3.5vh + 90px);
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.8rem;
+            text-align: center;
+            pointer-events: none;
+            z-index: 5;
+            letter-spacing: 0.04em;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+        }
+        @media (max-width: 600px) {
+            #quote-panel {
+                font-size: 1rem;
+                padding: 14px 18px;
+            }
+            #time-slider-container {
+                padding: 10px 14px 12px;
+                gap: 10px;
+            }
+            #time-slider-container label {
+                font-size: 0.75rem;
+            }
+            #time-label {
+                font-size: 0.8rem;
+                min-width: 55px;
+            }
+            #hint {
+                font-size: 0.7rem;
+                bottom: calc(3.5vh + 80px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    <div id="quote-panel"></div>
+    <div id="hint">🖱️ Вращайте камеру · Кликайте по объектам · Используйте слайдер времени суток</div>
+    <div id="time-slider-container">
+        <label>☀️ Время суток</label>
+        <input type="range" id="time-slider" min="0" max="100" value="15">
+        <span id="time-label">День</span>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // === ИНИЦИАЛИЗАЦИЯ СЦЕНЫ ===
+        const container = document.getElementById('container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x87ceeb, 15, 45);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(7, 4.5, 7);
+        camera.lookAt(0, 0.5, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 0.6, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 3;
+        controls.maxDistance = 18;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.minPolarAngle = Math.PI * 0.15;
+        controls.update();
+
+        // === СИСТЕМА НЕБА ===
+        const skySphereGeom = new THREE.SphereGeometry(35, 32, 32);
+        const skyUniforms = {
+            uTopColor: { value: new THREE.Color('#4a90d9') },
+            uBottomColor: { value: new THREE.Color('#e0f2fe') },
+            uOffset: { value: 0.0 },
+            uExponent: { value: 0.8 }
+        };
+        const skyMaterial = new THREE.ShaderMaterial({
+            uniforms: skyUniforms,
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPos.xyz;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uTopColor;
+                uniform vec3 uBottomColor;
+                uniform float uOffset;
+                uniform float uExponent;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition).y;
+                    float t = clamp((h + uOffset) / (1.0 + uOffset), 0.0, 1.0);
+                    t = pow(t, uExponent);
+                    vec3 color = mix(uBottomColor, uTopColor, t);
+                    gl_FragColor = vec4(color, 1.0);
+                }
+            `,
+            side: THREE.BackSide,
+            depthWrite: false
+        });
+        const skySphere = new THREE.Mesh(skySphereGeom, skyMaterial);
+        scene.add(skySphere);
+
+        // Солнце (визуальное)
+        const sunGeom = new THREE.SphereGeometry(0.7, 24, 24);
+        const sunMaterial = new THREE.MeshBasicMaterial({ color: 0xffdd44 });
+        const sunMesh = new THREE.Mesh(sunGeom, sunMaterial);
+        sunMesh.position.set(20, 15, 10);
+        scene.add(sunMesh);
+
+        // Свечение солнца
+        const glowGeom = new THREE.SphereGeometry(1.1, 24, 24);
+        const glowMaterial = new THREE.MeshBasicMaterial({
+            color: 0xffaa33,
+            transparent: true,
+            opacity: 0.35,
+            depthWrite: false
+        });
+        const glowMesh = new THREE.Mesh(glowGeom, glowMaterial);
+        sunMesh.add(glowMesh);
+
+        // === ОСВЕЩЕНИЕ ===
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 50;
+        dirLight.shadow.camera.left = -12;
+        dirLight.shadow.camera.right = 12;
+        dirLight.shadow.camera.top = 12;
+        dirLight.shadow.camera.bottom = -12;
+        dirLight.shadow.bias = -0.0003;
+        dirLight.shadow.normalBias = 0.02;
+        dirLight.position.set(15, 18, 10);
+        dirLight.target.position.set(0, 0, 0);
+        scene.add(dirLight);
+        scene.add(dirLight.target);
+
+        const hemiLight = new THREE.HemisphereLight(0x87ceeb, 0x556b2f, 0.55);
+        scene.add(hemiLight);
+
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.3);
+        scene.add(ambientLight);
+
+        // === ГРУНТ ===
+        const groundGeom = new THREE.CircleGeometry(12, 64);
+        const groundMaterial = new THREE.MeshStandardMaterial({
+            color: 0x6a9e4b,
+            roughness: 0.85,
+            metalness: 0.0
+        });
+        const ground = new THREE.Mesh(groundGeom, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        ground.userData = { type: 'ground', name: 'Трава', quote: 'Травинка гнётся, но не ломается.' };
+        scene.add(ground);
+
+        // === ТРАВА (анимированная) ===
+        const GRASS_BLADES = 550;
+        const grassPositions = [];
+        const grassBaseXZ = [];
+        const grassHeights = [];
+        const grassColors = [];
+        const grassIndices = [];
+
+        for (let i = 0; i < GRASS_BLADES; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 2.5 + Math.random() * 8.5;
+            const bx = Math.cos(angle) * dist;
+            const bz = Math.sin(angle) * dist;
+            const h = 0.3 + Math.random() * 0.7;
+            const w = 0.035 + Math.random() * 0.05;
+            const shade = 0.6 + Math.random() * 0.4;
+            const greenVar = Math.random() * 0.2 - 0.1;
+
+            const vBase = grassPositions.length / 3;
+            grassPositions.push(bx - w, 0, bz);
+            grassPositions.push(bx + w, 0, bz);
+            grassPositions.push(bx, h, bz);
+            grassBaseXZ.push(bx, bz, bx, bz, bx, bz);
+            grassHeights.push(0, 0, 1);
+            grassColors.push(
+                0.25 * shade + greenVar, 0.55 * shade + greenVar, 0.2 * shade + greenVar,
+                0.25 * shade + greenVar, 0.55 * shade + greenVar, 0.2 * shade + greenVar,
+                0.3 * shade + greenVar, 0.6 * shade + greenVar, 0.25 * shade + greenVar
+            );
+            grassIndices.push(vBase, vBase + 1, vBase + 2);
+        }
+
+        const grassGeom = new THREE.BufferGeometry();
+        grassGeom.setAttribute('position', new THREE.Float32BufferAttribute(grassPositions, 3));
+        grassGeom.setAttribute('aBaseXZ', new THREE.Float32BufferAttribute(grassBaseXZ, 2));
+        grassGeom.setAttribute('aHeight', new THREE.Float32BufferAttribute(grassHeights, 1));
+        grassGeom.setAttribute('color', new THREE.Float32BufferAttribute(grassColors, 3));
+        grassGeom.setIndex(grassIndices);
+        grassGeom.computeVertexNormals();
+
+        const grassMaterial = new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.7,
+            metalness: 0.0,
+            side: THREE.DoubleSide,
+            flatShading: true,
+            transparent: true,
+            alphaTest: 0.4
+        });
+        const grassMesh = new THREE.Mesh(grassGeom, grassMaterial);
+        grassMesh.receiveShadow = true;
+        scene.add(grassMesh);
+
+        // Сохраняем позиции для анимации ветра
+        const originalGrassPositions = new Float32Array(grassPositions);
+        const grassBaseXZArr = new Float32Array(grassBaseXZ);
+        const grassHeightsArr = new Float32Array(grassHeights);
+
+        function animateGrassWind(time) {
+            const pos = grassGeom.attributes.position.array;
+            const windStrength = 0.15 + Math.sin(time * 0.5) * 0.05;
+            for (let i = 0; i < GRASS_BLADES; i++) {
+                const baseIdx = i * 9;
+                const bx = grassBaseXZArr[i * 6];
+                const bz = grassBaseXZArr[i * 6 + 1];
+                const tipIdx = baseIdx + 6;
+                const origTipX = originalGrassPositions[tipIdx];
+                const origTipZ = originalGrassPositions[tipIdx + 2];
+                const h = grassHeightsArr[i * 3 + 2];
+                const windX = Math.sin(time * 1.8 + bx * 0.7 + bz * 0.5) * windStrength * h;
+                const windZ = Math.cos(time * 1.5 + bx * 0.6 + bz * 0.9) * windStrength * 0.6 * h;
+                pos[tipIdx] = origTipX + windX;
+                pos[tipIdx + 2] = origTipZ + windZ;
+            }
+            grassGeom.attributes.position.needsUpdate = true;
+        }
+
+        // === ДЕРЕВО ===
+        function createTree() {
+            const treeGroup = new THREE.Group();
+            treeGroup.position.set(-3.2, 0, -3.2);
+            treeGroup.userData = { type: 'tree', name: 'Дерево', quote: 'Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее.' };
+
+            const trunkGeom = new THREE.CylinderGeometry(0.25, 0.35, 2.5, 12);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9, metalness: 0.0 });
+            const trunk = new THREE.Mesh(trunkGeom, trunkMat);
+            trunk.position.y = 1.25;
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            trunk.userData = treeGroup.userData;
+            treeGroup.add(trunk);
+
+            for (let i = 0; i < 5; i++) {
+                const ang = (i / 5) * Math.PI * 2;
+                const r = 0.8 + Math.random() * 0.6;
+                const crownGeom = new THREE.IcosahedronGeometry(0.9 + Math.random() * 0.5, 1);
+                const crownMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(0.25 + Math.random() * 0.08, 0.65 + Math.random() * 0.25, 0.3 + Math.random() *
+                        0.15),
+                    roughness: 0.75,
+                    metalness: 0.0,
+                    flatShading: true
+                });
+                const crown = new THREE.Mesh(crownGeom, crownMat);
+                crown.position.set(Math.cos(ang) * r, 2.4 + Math.random() * 0.7, Math.sin(ang) * r * 0.8);
+                crown.scale.set(1, 0.8 + Math.random() * 0.4, 1);
+                crown.castShadow = true;
+                crown.receiveShadow = true;
+                crown.userData = treeGroup.userData;
+                treeGroup.add(crown);
+            }
+
+            const crownCenterGeom = new THREE.IcosahedronGeometry(1.3, 1);
+            const crownCenterMat = new THREE.MeshStandardMaterial({ color: 0x3a7a28, roughness: 0.7, flatShading: true });
+            const crownCenter = new THREE.Mesh(crownCenterGeom, crownCenterMat);
+            crownCenter.position.y = 2.7;
+            crownCenter.castShadow = true;
+            crownCenter.receiveShadow = true;
+            crownCenter.userData = treeGroup.userData;
+            treeGroup.add(crownCenter);
+
+            return treeGroup;
+        }
+        const tree = createTree();
+        scene.add(tree);
+
+        // === ПЕНЬ ===
+        function createStump() {
+            const stumpGroup = new THREE.Group();
+            stumpGroup.position.set(2.2, 0, -1.8);
+            stumpGroup.userData = { type: 'stump', name: 'Пень', quote: 'Даже пень хранит воспоминания о великих деревьях.' };
+
+            const stumpGeom = new THREE.CylinderGeometry(0.4, 0.5, 0.6, 12);
+            const stumpMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9, metalness: 0.0 });
+            const stump = new THREE.Mesh(stumpGeom, stumpMat);
+            stump.position.y = 0.3;
+            stump.castShadow = true;
+            stump.receiveShadow = true;
+            stump.userData = stumpGroup.userData;
+            stumpGroup.add(stump);
+
+            const topGeom = new THREE.CylinderGeometry(0.42, 0.42, 0.05, 12);
+            const topMat = new THREE.MeshStandardMaterial({ color: 0xd4a76a, roughness: 0.7, metalness: 0.0 });
+            const top = new THREE.Mesh(topGeom, topMat);
+            top.position.y = 0.625;
+            top.castShadow = true;
+            top.receiveShadow = true;
+            top.userData = stumpGroup.userData;
+            stumpGroup.add(top);
+
+            return stumpGroup;
+        }
+        const stump = createStump();
+        scene.add(stump);
+
+        // === КАМНИ ===
+        function createStone(x, z, scale, quote) {
+            const stoneGeom = new THREE.DodecahedronGeometry(0.3 * scale, 0);
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.8, metalness: 0.05, flatShading: true });
+            const stone = new THREE.Mesh(stoneGeom, stoneMat);
+            stone.position.set(x, 0.15 * scale, z);
+            stone.scale.set(1, 0.6, 1.2);
+            stone.castShadow = true;
+            stone.receiveShadow = true;
+            stone.userData = { type: 'stone', name: 'Камень', quote: quote || 'Время оставляет следы, но не стирает суть.' };
+            return stone;
+        }
+
+        const stones = [
+            createStone(3.2, 1.2, 0.8, 'Время оставляет следы, но не стирает суть.'),
+            createStone(-1.5, 4.0, 0.6, 'Камень терпелив — он знает, что река однажды устанет.'),
+            createStone(-3.5, 2.5, 1.0, 'Прочность — не в твёрдости, а в умении оставаться собой.'),
+            createStone(1.8, 3.7, 0.5, 'Даже маленький камешек может изменить русло реки.')
+        ];
+        stones.forEach(s => scene.add(s));
+
+        // === КУСТЫ ===
+        function createBush(x, z, scale, quote) {
+            const bushGroup = new THREE.Group();
+            bushGroup.position.set(x, 0, z);
+            bushGroup.userData = { type: 'bush', name: 'Куст', quote: quote || 'В кустах всегда есть место для тайны.' };
+            const numBalls = 3 + Math.floor(Math.random() * 2);
+            for (let i = 0; i < numBalls; i++) {
+                const r = 0.35 * scale * (0.7 + Math.random() * 0.5);
+                const bx = (Math.random() - 0.5) * 0.6 * scale;
+                const bz = (Math.random() - 0.5) * 0.6 * scale;
+                const by = r * 0.55;
+                const ballGeom = new THREE.SphereGeometry(r, 10, 10);
+                const ballMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(0.22 + Math.random() * 0.07, 0.55 + Math.random() * 0.3, 0.25 + Math
+                        .random() * 0.12),
+                    roughness: 0.8,
+                    flatShading: true
+                });
+                const ball = new THREE.Mesh(ballGeom, ballMat);
+                ball.position.set(bx, by, bz);
+                ball.castShadow = true;
+                ball.receiveShadow = true;
+                ball.userData = bushGroup.userData;
+                bushGroup.add(ball);
+            }
+            return bushGroup;
+        }
+
+        const bushes = [
+            createBush(5.2, 2.8, 1.1, 'В кустах всегда есть место для тайны.'),
+            createBush(-5.5, -1.5, 1.0, 'Спрятавшись в кустах, можно услышать шёпот леса.'),
+            createBush(1.2, -5.2, 0.9, 'Здесь тихо. Здесь хорошо. Здесь начинаются мечты.'),
+            createBush(-4.5, -5.0, 1.2, 'Кусты — это двери в мир маленьких чудес.')
+        ];
+        bushes.forEach(b => scene.add(b));
+
+        // === ЦВЕТЫ: РОМАШКИ ===
+        function createDaisy(x, z, quote) {
+            const daisyGroup = new THREE.Group();
+            daisyGroup.position.set(x, 0, z);
+            daisyGroup.userData = { type: 'daisy', name: 'Ромашка', quote: quote || 'Простота — высшая форма изящества.' };
+
+            const stemGeom = new THREE.CylinderGeometry(0.03, 0.04, 0.5, 8);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x3a7a28, roughness: 0.7 });
+            const stem = new THREE.Mesh(stemGeom, stemMat);
+            stem.position.y = 0.25;
+            stem.castShadow = true;
+            stem.userData = daisyGroup.userData;
+            daisyGroup.add(stem);
+
+            const centerGeom = new THREE.SphereGeometry(0.08, 12, 12);
+            const centerMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.4, metalness: 0.1 });
+            const center = new THREE.Mesh(centerGeom, centerMat);
+            center.position.y = 0.55;
+            center.castShadow = true;
+            center.userData = daisyGroup.userData;
+            daisyGroup.add(center);
+
+            for (let i = 0; i < 8; i++) {
+                const ang = (i / 8) * Math.PI * 2;
+                const petalGeom = new THREE.SphereGeometry(0.06, 8, 8);
+                const petalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+                const petal = new THREE.Mesh(petalGeom, petalMat);
+                petal.position.set(Math.cos(ang) * 0.12, 0.55, Math.sin(ang) * 0.12);
+                petal.scale.set(1.8, 0.5, 1.8);
+                petal.rotation.y = ang;
+                petal.castShadow = true;
+                petal.userData = daisyGroup.userData;
+                daisyGroup.add(petal);
+            }
+            return daisyGroup;
+        }
+
+        // === ЦВЕТЫ: ТЮЛЬПАНЫ ===
+        function createTulip(x, z, color, quote) {
+            const tulipGroup = new THREE.Group();
+            tulipGroup.position.set(x, 0, z);
+            tulipGroup.userData = { type: 'tulip', name: 'Тюльпан', quote: quote || 'Красота расцветает там, где её не ждут.' };
+
+            const stemGeom = new THREE.CylinderGeometry(0.04, 0.05, 0.6, 8);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x2d5a1e, roughness: 0.7 });
+            const stem = new THREE.Mesh(stemGeom, stemMat);
+            stem.position.y = 0.3;
+            stem.castShadow = true;
+            stem.userData = tulipGroup.userData;
+            tulipGroup.add(stem);
+
+            const cupGeom = new THREE.ConeGeometry(0.15, 0.25, 12, 1, true);
+            const cupMat = new THREE.MeshStandardMaterial({
+                color: color || 0xff4466,
+                roughness: 0.4,
+                metalness: 0.05,
+                side: THREE.DoubleSide
+            });
+            const cup = new THREE.Mesh(cupGeom, cupMat);
+            cup.position.y = 0.62;
+            cup.castShadow = true;
+            cup.userData = tulipGroup.userData;
+            tulipGroup.add(cup);
+
+            const topRingGeom = new THREE.TorusGeometry(0.13, 0.02, 8, 16);
+            const topRingMat = new THREE.MeshStandardMaterial({ color: color || 0xff4466, roughness: 0.4 });
+            const topRing = new THREE.Mesh(topRingGeom, topRingMat);
+            topRing.position.y = 0.69;
+            topRing.rotation.x = Math.PI / 2;
+            topRing.userData = tulipGroup.userData;
+            tulipGroup.add(topRing);
+
+            return tulipGroup;
+        }
+
+        const daisies = [
+            createDaisy(1.8, 0.8, 'Простота — высшая форма изящества.'),
+            createDaisy(-1.2, 2.5, 'Белое на зелёном — письмена природы.'),
+            createDaisy(3.5, -1.0, 'Ромашка знает секрет: внутри нас всегда лето.'),
+            createDaisy(-2.8, -2.0, 'Смотри на цветок — и он откроет тебе мир.'),
+            createDaisy(0.3, -3.5, 'Каждая ромашка — маленькое солнце.'),
+            createDaisy(-0.8, 1.2, 'Нежность сильнее грубости.')
+        ];
+        daisies.forEach(d => scene.add(d));
+
+        const tulips = [
+            createTulip(3.8, 0.2, 0xff4466, 'Красота расцветает там, где её не ждут.'),
+            createTulip(-3.8, 1.5, 0xff8844, 'Тюльпан — это поцелуй весны.'),
+            createTulip(0.9, 3.0, 0xff6688, 'Цветы — улыбка земли.'),
+            createTulip(-2.0, -3.2, 0xdd3366, 'Расцветай, даже если вокруг тишина.'),
+            createTulip(4.2, -2.5, 0xffaa33, 'Яркость — это смелость быть собой.')
+        ];
+        tulips.forEach(t => scene.add(t));
+
+        // === ОБЛАКА ===
+        function createCloud(x, y, z, scale) {
+            const cloudGroup = new THREE.Group();
+            cloudGroup.position.set(x, y, z);
+            cloudGroup.userData = { type: 'cloud', name: 'Облако', quote: 'Мечты плывут по небу, как облака.' };
+            const numPuffs = 3 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < numPuffs; i++) {
+                const r = (0.5 + Math.random() * 0.6) * scale;
+                const px = (Math.random() - 0.5) * 2.2 * scale;
+                const py = (Math.random() - 0.3) * 0.5 * scale;
+                const pz = (Math.random() - 0.3) * 1.0 * scale;
+                const puffGeom = new THREE.SphereGeometry(r, 12, 12);
+                const puffMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.9,
+                    metalness: 0.0,
+                    transparent: true,
+                    opacity: 0.85
+                });
+                const puff = new THREE.Mesh(puffGeom, puffMat);
+                puff.position.set(px, py, pz);
+                puff.scale.set(1.3, 0.55, 1);
+                puff.userData = cloudGroup.userData;
+                cloudGroup.add(puff);
+            }
+            return cloudGroup;
+        }
+
+        const clouds = [
+            createCloud(-6, 8, -4, 1.2),
+            createCloud(3, 9, -6, 1.0),
+            createCloud(7, 7.5, 2, 1.3),
+            createCloud(-3, 10, 5, 0.9),
+            createCloud(5, 8.5, 6, 1.1)
+        ];
+        clouds.forEach(c => scene.add(c));
+
+        // === БАБОЧКИ ===
+        function createButterfly(color1, color2) {
+            const butterflyGroup = new THREE.Group();
+            const bodyGeom = new THREE.SphereGeometry(0.05, 8, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5 });
+            const body = new THREE.Mesh(bodyGeom, bodyMat);
+            body.scale.set(0.7, 2.5, 0.7);
+            butterflyGroup.add(body);
+
+            const wingGeom = new THREE.SphereGeometry(0.18, 10, 10);
+            const wingMatL = new THREE.MeshStandardMaterial({
+                color: color1 || 0xff8844,
+                roughness: 0.4,
+                metalness: 0.05,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+            const wingMatR = new THREE.MeshStandardMaterial({
+                color: color2 || 0xffaa66,
+                roughness: 0.4,
+                metalness: 0.05,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+
+            const leftWing = new THREE.Mesh(wingGeom, wingMatL);
+            leftWing.scale.set(0.9, 1.1, 0.15);
+            leftWing.position.set(-0.12, 0.05, 0);
+            leftWing.rotation.y = 0.3;
+            butterflyGroup.add(leftWing);
+
+            const rightWing = new THREE.Mesh(wingGeom, wingMatR);
+            rightWing.scale.set(0.9, 1.1, 0.15);
+            rightWing.position.set(0.12, 0.05, 0);
+            rightWing.rotation.y = -0.3;
+            butterflyGroup.add(rightWing);
+
+            const leftWingSmall = new THREE.Mesh(wingGeom, wingMatL);
+            leftWingSmall.scale.set(0.5, 0.65, 0.1);
+            leftWingSmall.position.set(-0.1, -0.12, 0);
+            leftWingSmall.rotation.y = 0.4;
+            butterflyGroup.add(leftWingSmall);
+
+            const rightWingSmall = new THREE.Mesh(wingGeom, wingMatR);
+            rightWingSmall.scale.set(0.5, 0.65, 0.1);
+            rightWingSmall.position.set(0.1, -0.12, 0);
+            rightWingSmall.rotation.y = -0.4;
+            butterflyGroup.add(rightWingSmall);
+
+            butterflyGroup.userData = {
+                type: 'butterfly',
+                name: 'Бабочка',
+                quote: 'Превращение — это всегда чудо.',
+                leftWing,
+                rightWing,
+                leftWingSmall,
+                rightWingSmall,
+                flapSpeed: 6 + Math.random() * 6,
+                flapOffset: Math.random() * Math.PI * 2
+            };
+            return butterflyGroup;
+        }
+
+        const butterflyData = [
+            { x: 1.5, y: 1.3, z: -0.8, c1: 0xff6644, c2: 0xffaa66, speed: 0.7, phase: 0 },
+            { x: -1.2, y: 1.7, z: 1.5, c1: 0x8866ff, c2: 0xcc99ff, speed: 0.6, phase: 2.1 },
+            { x: 2.5, y: 2.0, z: 2.0, c1: 0xff99aa, c2: 0xffccee, speed: 0.8, phase: 4.0 },
+            { x: -3.0, y: 1.5, z: -1.0, c1: 0x44ccff, c2: 0x88ddff, speed: 0.65, phase: 5.5 }
+        ];
+        const butterflies = butterflyData.map(data => {
+            const bf = createButterfly(data.c1, data.c2);
+            bf.position.set(data.x, data.y, data.z);
+            bf.userData.pathX = data.x;
+            bf.userData.pathY = data.y;
+            bf.userData.pathZ = data.z;
+            bf.userData.speed = data.speed;
+            bf.userData.phase = data.phase;
+            scene.add(bf);
+            return bf;
+        });
+
+        // === ЗАЙЦЫ ===
+        class Rabbit {
+            constructor(scale, position, furColor, name, quote) {
+                this.scale = scale;
+                this.furColor = furColor;
+                this.name = name;
+                this.quote = quote;
+                this.group = new THREE.Group();
+                this.group.position.copy(position);
+                this.group.userData = { type: 'rabbit', name: this.name, quote: this.quote, rabbitRef: this };
+                this.isScared = false;
+                this.isHidden = false;
+                this.isJumping = false;
+                this.jumpQueue = [];
+                this.jumpProgress = 0;
+                this.jumpStartPos = new THREE.Vector3();
+                this.jumpTargetPos = new THREE.Vector3();
+                this.jumpHeight = 0.6 * scale;
+                this.jumpDuration = 1.1;
+                this.idleTime = 0;
+                this.earTwitchTimer = Math.random() * 3 + 1;
+                this.headTurnTimer = Math.random() * 5 + 2;
+                this.headTurnAngle = 0;
+                this.headTurnTarget = 0;
+                this.noseWigglePhase = Math.random() * Math.PI * 2;
+                this.returnTimer = 0;
+                this.scaredJumpCount = 0;
+                this.bushTarget = new THREE.Vector3(4.5, 0, 2.3);
+                this.startPosition = position.clone();
+                this.isReturning = false;
+                this.returnProgress = 0;
+                this.returnDuration = 3.0;
+                this.build();
+                scene.add(this.group);
+            }
+
+            build() {
+                const s = this.scale;
+                const furMat = new THREE.MeshStandardMaterial({
+                    color: this.furColor,
+                    roughness: 0.65,
+                    metalness: 0.0
+                });
+                const darkFurMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(this.furColor).multiplyScalar(0.7),
+                    roughness: 0.65
+                });
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+                const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff8899, roughness: 0.4 });
+                const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.2, metalness: 0.5 });
+
+                this.bodyRoot = new THREE.Group();
+                this.group.add(this.bodyRoot);
+
+                // Тело
+                const bodyGeom = new THREE.SphereGeometry(0.5 * s, 16, 16);
+                this.bodyMesh = new THREE.Mesh(bodyGeom, furMat);
+                this.bodyMesh.scale.set(1.2, 0.9, 0.85);
+                this.bodyMesh.position.y = 0.35 * s;
+                this.bodyMesh.castShadow = true;
+                this.bodyMesh.receiveShadow = true;
+                this.bodyMesh.userData = this.group.userData;
+                this.bodyRoot.add(this.bodyMesh);
+
+                // Голова
+                this.headGroup = new THREE.Group();
+                const headGeom = new THREE.SphereGeometry(0.28 * s, 14, 14);
+                this.headMesh = new THREE.Mesh(headGeom, furMat);
+                this.headMesh.position.y = 0.75 * s;
+                this.headMesh.position.z = 0.35 * s;
+                this.headMesh.position.x = 0.02 * s;
+                this.headMesh.scale.set(0.9, 0.85, 0.9);
+                this.headMesh.castShadow = true;
+                this.headMesh.receiveShadow = true;
+                this.headMesh.userData = this.group.userData;
+                this.headGroup.position.set(0, 0, 0);
+                this.headGroup.add(this.headMesh);
+                this.bodyRoot.add(this.headGroup);
+
+                // Уши
+                this.earL = new THREE.Group();
+                const earGeom = new THREE.SphereGeometry(0.1 * s, 10, 10);
+                this.earMeshL = new THREE.Mesh(earGeom, darkFurMat);
+                this.earMeshL.scale.set(0.55, 1.8, 0.5);
+                this.earMeshL.position.y = 0.16 * s;
+                this.earMeshL.castShadow = true;
+                this.earMeshL.userData = this.group.userData;
+                this.earL.position.set(-0.14 * s, 0.85 * s, 0.28 * s);
+                this.earL.rotation.z = 0.15;
+                this.earL.rotation.x = -0.1;
+                this.earL.add(this.earMeshL);
+                this.headGroup.add(this.earL);
+
+                this.earR = new THREE.Group();
+                this.earMeshR = new THREE.Mesh(earGeom, darkFurMat);
+                this.earMeshR.scale.set(0.55, 1.8, 0.5);
+                this.earMeshR.position.y = 0.16 * s;
+                this.earMeshR.castShadow = true;
+                this.earMeshR.userData = this.group.userData;
+                this.earR.position.set(0.14 * s, 0.85 * s, 0.28 * s);
+                this.earR.rotation.z = -0.15;
+                this.earR.rotation.x = -0.1;
+                this.earR.add(this.earMeshR);
+                this.headGroup.add(this.earR);
+
+                // Глаза
+                const eyeGeom = new THREE.SphereGeometry(0.035 * s, 8, 8);
+                this.eyeL = new THREE.Mesh(eyeGeom, eyeMat);
+                this.eyeL.position.set(-0.12 * s, 0.76 * s, 0.52 * s);
+                this.eyeL.scale.set(0.8, 1.2, 0.5);
+                this.eyeL.userData = this.group.userData;
+                this.headGroup.add(this.eyeL);
+
+                this.eyeR = new THREE.Mesh(eyeGeom, eyeMat);
+                this.eyeR.position.set(0.12 * s, 0.76 * s, 0.52 * s);
+                this.eyeR.scale.set(0.8, 1.2, 0.5);
+                this.eyeR.userData = this.group.userData;
+                this.headGroup.add(this.eyeR);
+
+                // Нос
+                const noseGeom = new THREE.SphereGeometry(0.025 * s, 8, 8);
+                this.nose = new THREE.Mesh(noseGeom, pinkMat);
+                this.nose.position.set(0, 0.72 * s, 0.58 * s);
+                this.nose.scale.set(0.9, 0.7, 0.8);
+                this.nose.userData = this.group.userData;
+                this.headGroup.add(this.nose);
+
+                // Хвост
+                const tailGeom = new THREE.SphereGeometry(0.12 * s, 10, 10);
+                this.tail = new THREE.Mesh(tailGeom, whiteMat);
+                this.tail.position.set(0, 0.3 * s, -0.45 * s);
+                this.tail.scale.set(0.8, 0.75, 0.8);
+                this.tail.castShadow = true;
+                this.tail.userData = this.group.userData;
+                this.bodyRoot.add(this.tail);
+
+                // Передние лапы
+                const frontLegGeom = new THREE.SphereGeometry(0.1 * s, 10, 10);
+                this.frontLegL = new THREE.Mesh(frontLegGeom, furMat);
+                this.frontLegL.scale.set(0.55, 0.9, 0.6);
+                this.frontLegL.position.set(-0.2 * s, 0.12 * s, 0.32 * s);
+                this.frontLegL.castShadow = true;
+                this.frontLegL.userData = this.group.userData;
+                this.bodyRoot.add(this.frontLegL);
+
+                this.frontLegR = new THREE.Mesh(frontLegGeom, furMat);
+                this.frontLegR.scale.set(0.55, 0.9, 0.6);
+                this.frontLegR.position.set(0.2 * s, 0.12 * s, 0.32 * s);
+                this.frontLegR.castShadow = true;
+                this.frontLegR.userData = this.group.userData;
+                this.bodyRoot.add(this.frontLegR);
+
+                // Задние лапы
+                const backLegGeom = new THREE.SphereGeometry(0.13 * s, 10, 10);
+                this.backLegL = new THREE.Mesh(backLegGeom, furMat);
+                this.backLegL.scale.set(0.7, 0.8, 0.9);
+                this.backLegL.position.set(-0.22 * s, 0.16 * s, -0.28 * s);
+                this.backLegL.castShadow = true;
+                this.backLegL.userData = this.group.userData;
+                this.bodyRoot.add(this.backLegL);
+
+                this.backLegR = new THREE.Mesh(backLegGeom, furMat);
+                this.backLegR.scale.set(0.7, 0.8, 0.9);
+                this.backLegR.position.set(0.22 * s, 0.16 * s, -0.28 * s);
+                this.backLegR.castShadow = true;
+                this.backLegR.userData = this.group.userData;
+                this.bodyRoot.add(this.backLegR);
+
+                // Лапки (подошвы)
+                const pawGeom = new THREE.SphereGeometry(0.07 * s, 8, 8);
+                const pawMat = new THREE.MeshStandardMaterial({ color: 0xddccbb, roughness: 0.6 });
+                this.pawFL = new THREE.Mesh(pawGeom, pawMat);
+                this.pawFL.scale.set(0.8, 0.4, 1.2);
+                this.pawFL.position.set(-0.2 * s, 0.05 * s, 0.38 * s);
+                this.pawFL.userData = this.group.userData;
+                this.bodyRoot.add(this.pawFL);
+
+                this.pawFR = new THREE.Mesh(pawGeom, pawMat);
+                this.pawFR.scale.set(0.8, 0.4, 1.2);
+                this.pawFR.position.set(0.2 * s, 0.05 * s, 0.38 * s);
+                this.pawFR.userData = this.group.userData;
+                this.bodyRoot.add(this.pawFR);
+
+                this.pawBL = new THREE.Mesh(pawGeom, pawMat);
+                this.pawBL.scale.set(1.0, 0.4, 1.4);
+                this.pawBL.position.set(-0.22 * s, 0.05 * s, -0.22 * s);
+                this.pawBL.userData = this.group.userData;
+                this.bodyRoot.add(this.pawBL);
+
+                this.pawBR = new THREE.Mesh(pawGeom, pawMat);
+                this.pawBR.scale.set(1.0, 0.4, 1.4);
+                this.pawBR.position.set(0.22 * s, 0.05 * s, -0.22 * s);
+                this.pawBR.userData = this.group.userData;
+                this.bodyRoot.add(this.pawBR);
+
+                this.breathPhase = Math.random() * Math.PI * 2;
+            }
+
+            startJump(targetX, targetZ, duration, height) {
+                if (this.isJumping) return;
+                this.isJumping = true;
+                this.jumpProgress = 0;
+                this.jumpStartPos.copy(this.bodyRoot.position);
+                this.jumpTargetPos.set(targetX, 0, targetZ);
+                this.jumpDuration = duration || 1.1;
+                this.jumpHeight = height || 0.7 * this.scale;
+            }
+
+            scareTowardBush() {
+                if (this.isScared || this.isHidden) return;
+                this.isScared = true;
+                this.scaredJumpCount = 0;
+                this.returnTimer = 0;
+
+                const directions = [
+                    { x: 1.5, z: 0.8 },
+                    { x: 2.8, z: 1.6 },
+                    { x: 3.8, z: 2.0 },
+                    { x: 4.5, z: 2.3 }
+                ];
+                this.jumpQueue = directions.map(d => ({
+                    x: d.x,
+                    z: d.z,
+                    duration: 0.7 + Math.random() * 0.3,
+                    height: 0.5 * this.scale + Math.random() * 0.3 * this.scale
+                }));
+            }
+
+            update(deltaTime, time) {
+                if (this.isHidden) {
+                    this.returnTimer += deltaTime;
+                    if (this.returnTimer > 8.0 && !this.isReturning) {
+                        this.isReturning = true;
+                        this.returnProgress = 0;
+                        this.group.visible = true;
+                        this.group.position.set(4.5, 0, 2.3);
+                    }
+                    if (this.isReturning) {
+                        this.returnProgress += deltaTime / this.returnDuration;
+                        if (this.returnProgress >= 1.0) {
+                            this.returnProgress = 1.0;
+                            this.isReturning = false;
+                            this.isScared = false;
+                            this.isHidden = false;
+                            this.returnTimer = 0;
+                            this.scaredJumpCount = 0;
+                            this.group.position.copy(this.startPosition);
+                            this.bodyRoot.position.set(0, 0, 0);
+                            this.group.visible = true;
+                        } else {
+                            const t = this.returnProgress;
+                            const easeT = t * t * (3 - 2 * t);
+                            const sx = 4.5;
+                            const sz = 2.3;
+                            const ex = this.startPosition.x;
+                            const ez = this.startPosition.z;
+                            this.group.position.x = sx + (ex - sx) * easeT;
+                            this.group.position.z = sz + (ez - sz) * easeT;
+                            this.group.position.y = Math.sin(easeT * Math.PI) * 0.3;
+                        }
+                    }
+                    return;
+                }
+
+                if (this.isScared && !this.isJumping && this.jumpQueue.length > 0) {
+                    const nextJump = this.jumpQueue.shift();
+                    this.startJump(nextJump.x, nextJump.z, nextJump.duration, nextJump.height);
+                }
+
+                if (this.isJumping) {
+                    this.jumpProgress += deltaTime / this.jumpDuration;
+                    if (this.jumpProgress >= 1.0) {
+                        this.jumpProgress = 1.0;
+                        this.bodyRoot.position.set(this.jumpTargetPos.x, 0, this.jumpTargetPos.z);
+                        this.isJumping = false;
+                        this.bodyRoot.scale.set(1.15, 0.8, 1.15);
+                        if (this.isScared) {
+                            this.scaredJumpCount++;
+                            if (this.scaredJumpCount >= 4 && this.jumpQueue.length === 0) {
+                                this.isHidden = true;
+                                this.group.visible = false;
+                                this.returnTimer = 0;
+                            }
+                        }
+                    } else {
+                        const t = this.jumpProgress;
+                        const parabolicY = 4 * this.jumpHeight * t * (1 - t);
+                        const sx = this.jumpStartPos.x;
+                        const sz = this.jumpStartPos.z;
+                        const tx = this.jumpTargetPos.x;
+                        const tz = this.jumpTargetPos.z;
+                        this.bodyRoot.position.x = sx + (tx - sx) * t;
+                        this.bodyRoot.position.z = sz + (tz - sz) * t;
+                        this.bodyRoot.position.y = parabolicY;
+                        const stretch = 1.0 + Math.sin(t * Math.PI) * 0.15;
+                        this.bodyRoot.scale.set(1 / stretch, stretch, 1 / stretch);
+                    }
+                } else {
+                    this.bodyRoot.position.y = 0;
+                    this.bodyRoot.scale.set(1, 1, 1);
+                }
+
+                // Нос
+                if (this.nose) {
+                    const wiggle = Math.sin(time * 14 + this.noseWigglePhase) * 0.004 * this.scale;
+                    this.nose.position.x = wiggle;
+                    this.nose.position.z = 0.58 * this.scale + Math.cos(time * 10 + this.noseWigglePhase) * 0.003 * this
+                        .scale;
+                }
+
+                // Уши
+                this.earTwitchTimer -= deltaTime;
+                if (this.earTwitchTimer <= 0) {
+                    this.earTwitchTimer = 1.5 + Math.random() * 3;
+                    const twitchAmt = 0.15 + Math.random() * 0.25;
+                    this.earL.rotation.z = 0.15 + twitchAmt;
+                    this.earR.rotation.z = -0.15 - twitchAmt * 0.7;
+                    setTimeout(() => {
+                        if (this.earL && this.earR) {
+                            this.earL.rotation.z = 0.15;
+                            this.earR.rotation.z = -0.15;
+                        }
+                    }, 150);
+                }
+
+                // Поворот головы
+                this.headTurnTimer -= deltaTime;
+                if (this.headTurnTimer <= 0) {
+                    this.headTurnTimer = 3 + Math.random() * 5;
+                    this.headTurnTarget = (Math.random() - 0.5) * 0.6;
+                }
+                this.headTurnAngle += (this.headTurnTarget - this.headTurnAngle) * 0.01;
+                this.headGroup.rotation.y = this.headTurnAngle;
+
+                // Дыхание
+                this.breathPhase += deltaTime * 2.5;
+                const breath = Math.sin(this.breathPhase) * 0.02 * this.scale;
+                if (!this.isJumping) {
+                    this.bodyMesh.scale.set(1.2 + breath, 0.9 + breath * 0.5, 0.85 + breath);
+                }
+
+                // Лёгкое подёргивание хвоста
+                if (this.tail && Math.random() < 0.01) {
+                    this.tail.scale.set(0.8, 0.7, 0.8);
+                    setTimeout(() => {
+                        if (this.tail) this.tail.scale.set(0.8, 0.75, 0.8);
+                    }, 80);
+                }
+            }
+        }
+
+        const bigRabbit = new Rabbit(1.0, new THREE.Vector3(-1.2, 0, 1.0), '#b8946e', 'Большой заяц',
+            'Самые большие уши слышат тишину.');
+        const mediumRabbit = new Rabbit(0.7, new THREE.Vector3(0.6, 0, 0.6), '#c4a87e', 'Средний заяц',
+            'Прыжок в неизвестность — начало приключения.');
+        const babyRabbit = new Rabbit(0.4, new THREE.Vector3(-0.4, 0, -0.5), '#e8d5b7', 'Зайчонок',
+            'Маленькие лапки оставляют большие следы.');
+
+        // === СИСТЕМА ВРЕМЕНИ СУТОК ===
+        const timeSlider = document.getElementById('time-slider');
+        const timeLabel = document.getElementById('time-label');
+        const quotePanel = document.getElementById('quote-panel');
+        let quoteTimeout = null;
+
+        function setTimeOfDay(t) {
+            const clampedT = Math.max(0, Math.min(1, t));
+
+            // Ключевые кадры
+            const skyTopColors = [
+                { pos: 0.0, color: new THREE.Color('#4a90d9') },
+                { pos: 0.3, color: new THREE.Color('#3d8ad8') },
+                { pos: 0.55, color: new THREE.Color('#e8a050') },
+                { pos: 0.7, color: new THREE.Color('#d4603a') },
+                { pos: 0.85, color: new THREE.Color('#6b3a7a') },
+                { pos: 1.0, color: new THREE.Color('#1a1a3e') }
+            ];
+            const skyBottomColors = [
+                { pos: 0.0, color: new THREE.Color('#d0e8f8') },
+                { pos: 0.3, color: new THREE.Color('#e0f0ff') },
+                { pos: 0.55, color: new THREE.Color('#ffcc88') },
+                { pos: 0.7, color: new THREE.Color('#ff8866') },
+                { pos: 0.85, color: new THREE.Color('#cc5588') },
+                { pos: 1.0, color: new THREE.Color('#2a2a4a') }
+            ];
+            const lightColors = [
+                { pos: 0.0, color: new THREE.Color('#ffffff') },
+                { pos: 0.3, color: new THREE.Color('#fffaf0') },
+                { pos: 0.55, color: new THREE.Color('#ffdd88') },
+                { pos: 0.7, color: new THREE.Color('#ffaa55') },
+                { pos: 0.85, color: new THREE.Color('#cc7777') },
+                { pos: 1.0, color: new THREE.Color('#556688') }
+            ];
+            const ambientColors = [
+                { pos: 0.0, color: new THREE.Color('#c0d8f0') },
+                { pos: 0.3, color: new THREE.Color('#d0e4f8') },
+                { pos: 0.55, color: new THREE.Color('#e8c088') },
+                { pos: 0.7, color: new THREE.Color('#c88060') },
+                { pos: 0.85, color: new THREE.Color('#806080') },
+                { pos: 1.0, color: new THREE.Color('#303050') }
+            ];
+
+            function lerpKeyframes(keyframes, t) {
+                for (let i = 0; i < keyframes.length - 1; i++) {
+                    const kf = keyframes[i];
+                    const kfNext = keyframes[i + 1];
+                    if (t >= kf.pos && t <= kfNext.pos) {
+                        const localT = (t - kf.pos) / (kfNext.pos - kf.pos);
+                        return kf.color.clone().lerp(kfNext.color, localT);
+                    }
+                }
+                return keyframes[keyframes.length - 1].color.clone();
+            }
+
+            // Интерполяция интенсивностей
+            const lightIntensity = 0.9 * (1 - t) + 0.15 * t;
+            const hemiIntensity = 0.5 * (1 - t) + 0.1 * t;
+            const ambientIntensity = 0.25 * (1 - t) + 0.12 * t;
+
+            // Солнечная позиция
+            const elevationDeg = 70 - t * 80;
+            const azimuthDeg = 100 + t * 175;
+            const elevationRad = THREE.MathUtils.degToRad(elevationDeg);
+            const azimuthRad = THREE.MathUtils.degToRad(azimuthDeg);
+            const sunDist = 28;
+            const sunX = sunDist * Math.cos(elevationRad) * Math.sin(azimuthRad);
+            const sunY = sunDist * Math.sin(elevationRad);
+            const sunZ = sunDist * Math.cos(elevationRad) * Math.cos(azimuthRad);
+
+            dirLight.position.set(sunX, sunY, sunZ);
+            dirLight.color.copy(lerpKeyframes(lightColors, clampedT));
+            dirLight.intensity = lightIntensity;
+            dirLight.target.position.set(0, 0, 0);
+
+            sunMesh.position.copy(dirLight.position).normalize().multiplyScalar(26);
+            sunMesh.material.color.copy(lerpKeyframes(lightColors, clampedT));
+            sunMesh.material.color.lerp(new THREE.Color('#ffdd66'), 0.4);
+            glowMesh.material.color.copy(sunMesh.material.color);
+
+            skyUniforms.uTopColor.value.copy(lerpKeyframes(skyTopColors, clampedT));
+            skyUniforms.uBottomColor.value.copy(lerpKeyframes(skyBottomColors, clampedT));
+            skyUniforms.uOffset.value = t * 0.3;
+            if (t > 0.7) {
+                skyUniforms.uExponent.value = 0.6 + (1 - t) * 0.5;
+            } else {
+                skyUniforms.uExponent.value = 0.85;
+            }
+
+            hemiLight.color.copy(lerpKeyframes(ambientColors, clampedT));
+            hemiLight.intensity = hemiIntensity;
+            ambientLight.color.copy(lerpKeyframes(ambientColors, clampedT));
+            ambientLight.intensity = ambientIntensity;
+
+            scene.fog.color.copy(lerpKeyframes(skyBottomColors, clampedT));
+            scene.fog.near = 12 + t * 5;
+            scene.fog.far = 35 - t * 8;
+
+            renderer.setClearColor(lerpKeyframes(skyBottomColors, clampedT));
+
+            if (t < 0.05) timeLabel.textContent = 'Утро';
+            else if (t < 0.3) timeLabel.textContent = 'День';
+            else if (t < 0.5) timeLabel.textContent = 'Полдень';
+            else if (t < 0.65) timeLabel.textContent = 'Закат';
+            else if (t < 0.85) timeLabel.textContent = 'Вечер';
+            else timeLabel.textContent = 'Сумерки';
+        }
+
+        setTimeOfDay(0.15);
+
+        timeSlider.addEventListener('input', () => {
+            const val = parseFloat(timeSlider.value) / 100;
+            setTimeOfDay(val);
+        });
+
+        // === ОБРАБОТКА КЛИКОВ ===
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const allClickableObjects = [];
+
+        function collectClickableObjects() {
+            allClickableObjects.length = 0;
+            const interactiveTypes = ['tree', 'stump', 'stone', 'bush', 'daisy', 'tulip', 'cloud', 'butterfly', 'rabbit',
+                'ground'
+            ];
+            scene.traverse((obj) => {
+                if (obj.userData && obj.userData.type && interactiveTypes.includes(obj.userData.type)) {
+                    allClickableObjects.push(obj);
+                }
+            });
+        }
+        collectClickableObjects();
+
+        function showQuote(quote, author) {
+            clearTimeout(quoteTimeout);
+            if (author) {
+                quotePanel.innerHTML = `${quote}<span class="author">${author}</span>`;
+            } else {
+                quotePanel.textContent = quote;
+            }
+            quotePanel.classList.add('visible');
+            quoteTimeout = setTimeout(() => {
+                quotePanel.classList.remove('visible');
+            }, 5000);
+        }
+
+        function handleClick(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(allClickableObjects, true);
+
+            if (intersects.length > 0) {
+                for (const hit of intersects) {
+                    let obj = hit.object;
+                    let userData = obj.userData;
+                    while (obj && (!userData || !userData.type)) {
+                        obj = obj.parent;
+                        userData = obj ? obj.userData : null;
+                    }
+                    if (userData && userData.type) {
+                        if (userData.type === 'rabbit' && userData.rabbitRef) {
+                            const rabbitRef = userData.rabbitRef;
+                            if (rabbitRef === mediumRabbit && !rabbitRef.isScared && !rabbitRef.isHidden) {
+                                rabbitRef.scareTowardBush();
+                                showQuote('Ой! Кажется, я его напугал! Он убегает в кусты!', 'Наблюдатель');
+                                return;
+                            }
+                            if (rabbitRef.isScared || rabbitRef.isHidden) {
+                                if (rabbitRef.isHidden) {
+                                    showQuote('Заяц спрятался в кустах. Он скоро вернётся...', 'Наблюдатель');
+                                }
+                                return;
+                            }
+                            showQuote(userData.quote, userData.name);
+                            return;
+                        }
+                        if (userData.quote) {
+                            showQuote(userData.quote, userData.name);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        renderer.domElement.addEventListener('click', handleClick);
+        renderer.domElement.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1 && e.changedTouches) {
+                const touch = e.changedTouches[0];
+                const clickEvent = { clientX: touch.clientX, clientY: touch.clientY };
+                handleClick(clickEvent);
+            }
+        }, { passive: true });
+
+        // === АНИМАЦИЯ БАБОЧЕК ===
+        function animateButterflies(time, deltaTime) {
+            butterflies.forEach((bf, idx) => {
+                const ud = bf.userData;
+                const tx = ud.pathX + Math.sin(time * ud.speed + ud.phase) * 1.8;
+                const tz = ud.pathZ + Math.cos(time * ud.speed * 0.8 + ud.phase * 1.3) * 1.8;
+                const ty = ud.pathY + Math.sin(time * ud.speed * 1.4 + ud.phase * 0.7) * 0.6;
+                bf.position.set(tx, ty, tz);
+                bf.rotation.y = Math.atan2(Math.cos(time * ud.speed + ud.phase), Math.sin(time * ud.speed + ud.phase)) *
+                    -0.5;
+
+                const flapAngle = Math.sin(time * ud.flapSpeed + ud.flapOffset) * 0.7;
+                ud.leftWing.rotation.x = flapAngle;
+                ud.rightWing.rotation.x = -flapAngle;
+                ud.leftWingSmall.rotation.x = flapAngle * 0.8;
+                ud.rightWingSmall.rotation.x = -flapAngle * 0.8;
+            });
+        }
+
+        // === АНИМАЦИЯ ОБЛАКОВ ===
+        function animateClouds(deltaTime) {
+            clouds.forEach(cloud => {
+                cloud.position.x += deltaTime * 0.25;
+                if (cloud.position.x > 12) cloud.position.x = -12;
+            });
+        }
+
+        // === ГЛАВНЫЙ ЦИКЛ ===
+        const clock = new THREE.Clock();
+
+        function animate() {
+            const deltaTime = Math.min(clock.getDelta(), 0.05);
+            const time = clock.elapsedTime;
+
+            // Ветер для травы
+            animateGrassWind(time);
+
+            // Зайцы
+            bigRabbit.update(deltaTime, time);
+            mediumRabbit.update(deltaTime, time);
+            babyRabbit.update(deltaTime, time);
+
+            // Случайные прыжки зайцев
+            const randomJumpChance = 0.002;
+            if (Math.random() < randomJumpChance && !bigRabbit.isJumping && !bigRabbit.isScared) {
+                const ang = Math.random() * Math.PI * 2;
+                const dist = 0.5 + Math.random() * 1.2;
+                const targetX = bigRabbit.startPosition.x + Math.cos(ang) * dist;
+                const targetZ = bigRabbit.startPosition.z + Math.sin(ang) * dist;
+                bigRabbit.startJump(targetX, targetZ, 1.0, 0.5);
+                // Вернуть обратно после прыжка
+                setTimeout(() => {
+                    if (!bigRabbit.isScared && !bigRabbit.isJumping) {
+                        bigRabbit.startJump(bigRabbit.startPosition.x, bigRabbit.startPosition.z, 1.2, 0.4);
+                    }
+                }, 1200);
+            }
+            if (Math.random() < randomJumpChance * 1.2 && !babyRabbit.isJumping && !babyRabbit.isScared) {
+                const ang = Math.random() * Math.PI * 2;
+                const dist = 0.3 + Math.random() * 0.8;
+                const targetX = babyRabbit.startPosition.x + Math.cos(ang) * dist;
+                const targetZ = babyRabbit.startPosition.z + Math.sin(ang) * dist;
+                babyRabbit.startJump(targetX, targetZ, 0.8, 0.3);
+                setTimeout(() => {
+                    if (!babyRabbit.isScared && !babyRabbit.isJumping) {
+                        babyRabbit.startJump(babyRabbit.startPosition.x, babyRabbit.startPosition.z, 1.0, 0.25);
+                    }
+                }, 1000);
+            }
+
+            // Бабочки
+            animateButterflies(time, deltaTime);
+
+            // Облака
+            animateClouds(deltaTime);
+
+            controls.update();
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        // === ОБРАБОТКА РЕСАЙЗА ===
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // === СТАРТ ===
+        animate();
+
+        console.log('🌿 3D Поляна с зайцами загружена!');
+        console.log('🖱️ Кликайте по объектам, двигайте слайдер времени суток.');
+        console.log('🐇 Испугайте среднего зайца кликом!');
+    </script>
+</body>
+</html>

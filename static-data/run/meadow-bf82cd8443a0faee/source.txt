@@ -1,0 +1,3370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Интерактивная 3D-поляна с зайцами</title>
+  <style>
+    :root {
+      --glass-bg: rgba(255, 252, 245, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.55);
+      --glass-shadow: 0 12px 36px rgba(24, 38, 28, 0.16);
+      --text-main: #1f2d22;
+      --text-muted: #4b6150;
+      --accent: #3d7d47;
+      --accent-warm: #d97a36;
+      --pill-bg: rgba(31, 45, 34, 0.07);
+      --pill-active: #2f6c3c;
+      --pill-active-text: #ffffff;
+    }
+
+    body.theme-dusk {
+      --glass-bg: rgba(20, 24, 46, 0.76);
+      --glass-border: rgba(185, 198, 245, 0.22);
+      --glass-shadow: 0 14px 40px rgba(4, 6, 18, 0.45);
+      --text-main: #eef1ff;
+      --text-muted: #b6c0e4;
+      --accent: #8cb4ff;
+      --accent-warm: #f2b468;
+      --pill-bg: rgba(255, 255, 255, 0.1);
+      --pill-active: #6278c9;
+      --pill-active-text: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87c5f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-main);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #scene-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top-left title & subtle interaction hint */
+    .hud-header {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 10;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 16px;
+      padding: 12px 16px;
+      max-width: 310px;
+      transition: background 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+      pointer-events: auto;
+    }
+
+    .hud-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .hud-subtitle {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    /* Hover cursor badge */
+    .hover-badge {
+      position: fixed;
+      z-index: 15;
+      pointer-events: none;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      transform: translate(-50%, -145%);
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .hover-badge.visible {
+      opacity: 1;
+    }
+
+    /* Quote Card */
+    .quote-card {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 20;
+      width: min(370px, calc(100vw - 40px));
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 18px;
+      padding: 16px 18px 16px 20px;
+      opacity: 0;
+      transform: translateY(-10px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+    }
+
+    .quote-card.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .quote-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .quote-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--pill-bg);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .quote-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      line-height: 1;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .quote-close:hover {
+      background: var(--pill-bg);
+      color: var(--text-main);
+    }
+
+    .quote-text {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15.5px;
+      line-height: 1.55;
+      color: var(--text-main);
+      font-style: italic;
+    }
+
+    .quote-author {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    .quote-action-note {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(128, 128, 128, 0.2);
+      font-size: 12px;
+      color: var(--accent-warm);
+      font-weight: 600;
+      display: none;
+    }
+
+    .quote-action-note.visible {
+      display: block;
+    }
+
+    /* Bottom Time-of-Day Control Bar */
+    .time-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      width: min(470px, calc(100vw - 32px));
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 20px;
+      padding: 12px 18px 14px;
+      transition: background 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+    }
+
+    .time-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      gap: 10px;
+    }
+
+    .time-label {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .time-presets {
+      display: flex;
+      gap: 5px;
+    }
+
+    .preset-btn {
+      border: none;
+      background: var(--pill-bg);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
+    }
+
+    .preset-btn:hover {
+      color: var(--text-main);
+    }
+
+    .preset-btn.active {
+      background: var(--pill-active);
+      color: var(--pill-active-text);
+    }
+
+    .slider-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .time-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6ec4ff 0%, #ffd56b 35%, #f47c48 64%, #4f4685 84%, #181e4a 100%);
+      outline: none;
+      cursor: pointer;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+
+    .time-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #f2a93b;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.3s ease;
+    }
+
+    .time-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    .time-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #f2a93b;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+    }
+
+    body.theme-dusk .time-slider::-webkit-slider-thumb {
+      border-color: #93a8f8;
+    }
+
+    body.theme-dusk .time-slider::-moz-range-thumb {
+      border-color: #93a8f8;
+    }
+
+    /* Loading / Error Overlay */
+    .status-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #87c6f7 0%, #c6e8b8 100%);
+      color: #1f3322;
+      text-align: center;
+      padding: 24px;
+      transition: opacity 0.45s ease;
+    }
+
+    .status-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .status-spinner {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 3.5px solid rgba(31, 51, 34, 0.18);
+      border-top-color: #2f6c3c;
+      animation: spin 0.85s linear infinite;
+      margin-bottom: 14px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 640px) {
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        padding: 9px 12px;
+        max-width: 220px;
+      }
+      .hud-title { font-size: 14px; }
+      .hud-subtitle { font-size: 11px; }
+      .quote-card {
+        top: auto;
+        bottom: 112px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .time-panel {
+        bottom: 12px;
+        padding: 10px 14px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <div class="status-overlay" id="status-overlay">
+    <div class="status-spinner"></div>
+    <div id="status-text" style="font-weight:600; font-size:15px;">Создаём солнечную поляну…</div>
+  </div>
+
+  <div class="hud-header">
+    <div class="hud-title"><span>🌿</span><span>Солнечная поляна</span></div>
+    <div class="hud-subtitle">Нажимайте на зайцев, цветы, дерево и небо. Тяните мышью, чтобы вращать камеру, колёсико — приблизить.</div>
+  </div>
+
+  <div class="hover-badge" id="hover-badge"></div>
+
+  <div class="quote-card" id="quote-card" role="dialog" aria-live="polite">
+    <div class="quote-card-top">
+      <div class="quote-tag" id="quote-tag">Поляна</div>
+      <button class="quote-close" id="quote-close" aria-label="Закрыть">×</button>
+    </div>
+    <div class="quote-text" id="quote-text"></div>
+    <div class="quote-author" id="quote-author"></div>
+    <div class="quote-action-note" id="quote-action-note"></div>
+  </div>
+
+  <div class="time-panel">
+    <div class="time-panel-header">
+      <div class="time-label">
+        <span id="time-icon">☀️</span>
+        <span id="time-phase-name">Ясный день</span>
+      </div>
+      <div class="time-presets">
+        <button class="preset-btn active" data-time="0">День</button>
+        <button class="preset-btn" data-time="55">Закат</button>
+        <button class="preset-btn" data-time="100">Сумерки</button>
+      </div>
+    </div>
+    <div class="slider-wrap">
+      <input
+        type="range"
+        id="time-slider"
+        class="time-slider"
+        min="0"
+        max="100"
+        step="0.5"
+        value="10"
+        aria-label="Время суток: от дня к закату и сумеркам"
+      />
+    </div>
+  </div>
+
+  <!-- Three.js r147 classic UMD bundle (works directly over file:// without CORS/server issues) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script>
+  (function bootstrap() {
+    const FALLBACK_CDNS = [
+      'https://unpkg.com/three@0.147.0/build/three.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.147.0/three.min.js'
+    ];
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureThreeAndStart() {
+      if (!window.THREE) {
+        for (const url of FALLBACK_CDNS) {
+          try {
+            await loadScript(url);
+            if (window.THREE) break;
+          } catch (_) {
+            // try next fallback CDN
+          }
+        }
+      }
+      if (!window.THREE) {
+        const txt = document.getElementById('status-text');
+        const sp = document.querySelector('.status-spinner');
+        if (sp) sp.style.display = 'none';
+        if (txt) {
+          txt.innerHTML = 'Не удалось загрузить библиотеку Three.js с CDN.<br/>Проверьте подключение к интернету и обновите страницу.';
+        }
+        return;
+      }
+      try {
+        initMeadowScene();
+      } catch (err) {
+        console.error(err);
+        const txt = document.getElementById('status-text');
+        const sp = document.querySelector('.status-spinner');
+        if (sp) sp.style.display = 'none';
+        if (txt) {
+          txt.textContent = 'Не удалось запустить WebGL-сцену: ' + (err && err.message ? err.message : err);
+        }
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', ensureThreeAndStart);
+    } else {
+      ensureThreeAndStart();
+    }
+
+    function initMeadowScene() {
+      const THREE = window.THREE;
+      const container = document.getElementById('scene-container');
+
+      // =========================================================================
+      // Deterministic PRNG so meadow placement is lush, harmonious, and balanced
+      // =========================================================================
+      let rngState = 133742;
+      function rand() {
+        rngState = (rngState * 1664525 + 1013904223) >>> 0;
+        return rngState / 4294967296;
+      }
+      function randRange(a, b) {
+        return a + (b - a) * rand();
+      }
+
+      // =========================================================================
+      // Terrain Height Function
+      // =========================================================================
+      function getGroundY(x, z) {
+        const r = Math.hypot(x, z);
+        const bowl = Math.min((r * r) / 280, 1.8) * 0.35;
+        const undulation =
+          Math.sin(x * 0.16 + 0.4) * Math.cos(z * 0.15 - 0.3) * 0.28 +
+          Math.sin(x * 0.31 - z * 0.24) * 0.10 +
+          Math.cos(x * 0.08 + z * 0.11) * 0.18;
+        const edge = Math.max(0, r - 11.5);
+        const angle = Math.atan2(z, x);
+        const hills = edge * edge * 0.020 * (1.0 + 0.42 * Math.sin(angle * 3.0 + 1.1) + 0.22 * Math.cos(angle * 5.0 - 0.6));
+        return bowl + undulation + hills - 0.18;
+      }
+
+      // =========================================================================
+      // Renderer, Scene, Camera
+      // =========================================================================
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+      } else {
+        renderer.outputEncoding = THREE.sRGBEncoding;
+      }
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0xc4e5fa, 0.014);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 280);
+
+      // =========================================================================
+      // Smooth Damped Orbit Controller (mouse + touch + wheel, click-safe)
+      // =========================================================================
+      const orbit = {
+        target: new THREE.Vector3(0.0, 1.35, 0.2),
+        theta: 0.06,          // horizontal angle around Y
+        phi: 1.24,            // polar angle from +Y
+        radius: 14.8,
+        goalTheta: 0.06,
+        goalPhi: 1.24,
+        goalRadius: 14.8,
+        minPhi: 0.42,
+        maxPhi: 1.44,
+        minRadius: 5.5,
+        maxRadius: 24.5,
+        isDragging: false,
+        dragMoved: 0,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0,
+        activePointerId: null
+      };
+
+      function updateCamera(dt) {
+        const k = 1 - Math.exp(-8.5 * dt);
+        orbit.theta += (orbit.goalTheta - orbit.theta) * k;
+        orbit.phi += (orbit.goalPhi - orbit.phi) * k;
+        orbit.radius += (orbit.goalRadius - orbit.radius) * k;
+
+        const sinPhi = Math.sin(orbit.phi);
+        const cx = orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta);
+        const cy = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+        const cz = orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta);
+
+        const groundAtCam = getGroundY(cx, cz) + 0.85;
+        camera.position.set(cx, Math.max(cy, groundAtCam), cz);
+        camera.lookAt(orbit.target);
+      }
+      updateCamera(1);
+
+      // =========================================================================
+      // Quotes Library (Russian, poetic, tied to each meadow element)
+      // =========================================================================
+      const QUOTES = {
+        tree: {
+          tag: '🌳 Раскидистое дерево',
+          items: [
+            { text: '«Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее.»', author: 'Иден Филлпоттс' },
+            { text: '«Даже самое могучее дерево начинается с тихого ростка, поверившего в солнце.»', author: '' },
+            { text: '«Под густой кроной время течёт медленнее, а мысли становятся прозрачнее.»', author: '' }
+          ]
+        },
+        stump: {
+          tag: '🪵 Старый пень',
+          items: [
+            { text: '«В каждом годовом кольце хранится память о тёплых летах, ветрах и тихих дождях.»', author: '' },
+            { text: '«Там, где заканчивается одна история, природа бережно проращивает новую.»', author: '' }
+          ]
+        },
+        rock: {
+          tag: '🪨 Мшистые камни',
+          items: [
+            { text: '«Камни хранят тепло дневного солнца даже тогда, когда на луг спускаются сумерки.»', author: '' },
+            { text: '«Спокойствие камня напоминает: не всё в этом мире обязано куда-то спешить.»', author: '' }
+          ]
+        },
+        bush: {
+          tag: '🌿 Ягодный куст',
+          items: [
+            { text: '«В густой листве всегда найдётся укромное убежище для тех, кто ищет тишины.»', author: '' },
+            { text: '«Даже скромный куст — целый зелёный замок для маленьких обитателей поляны.»', author: '' }
+          ],
+          hidingItem: {
+            text: '«Тсс! В ветвях кто-то тихо шевелит ушами… Дайте пугливому зайцу немного отдышаться.»',
+            author: ''
+          }
+        },
+        daisy: {
+          tag: '🌼 Ромашки',
+          items: [
+            { text: '«Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее.»', author: 'Иден Филлпоттс' },
+            { text: '«Ромашка похожа на крошечное солнце, решившее остаться ночевать среди травы.»', author: '' },
+            { text: '«Самая искренняя красота чаще всего живёт в самых простых вещах.»', author: '' }
+          ]
+        },
+        tulip: {
+          tag: '🌷 Тюльпаны',
+          items: [
+            { text: '«Цветы — это улыбки земли, обращённые навстречу небу.»', author: '' },
+            { text: '«В лепестках каждого тюльпана бережно спрятана капля весеннего света.»', author: '' }
+          ]
+        },
+        butterfly: {
+          tag: '🦋 Бабочка',
+          items: [
+            { text: '«Счастье похоже на бабочку: стоит замереть в тишине — и оно само опустится рядом.»', author: '' },
+            { text: '«Лёгкость крыльев напоминает, что настоящая красота не знает тяжести.»', author: '' }
+          ]
+        },
+        sun: {
+          tag: '☀️ Солнце',
+          items: [
+            { text: '«Солнце не спрашивает, кому светить — оно просто дарит тепло всей поляне.»', author: '' },
+            { text: '«Каждый закат бережно хранит в себе обещание нового рассвета.»', author: '' }
+          ]
+        },
+        cloud: {
+          tag: '☁️ Облако',
+          items: [
+            { text: '«Облака плывут без спешки, напоминая, что у ветра всегда достаточно времени.»', author: '' },
+            { text: '«Подними взгляд к небу — и даже самый обычный день станет похож на сказку.»', author: '' }
+          ]
+        },
+        rabbit_big: {
+          tag: '🐇 Большой заяц',
+          items: [
+            { text: '«Не спеши бежать быстрее ветра — иногда радость сидит рядом, в мягкой траве.»', author: '' },
+            { text: '«У того, кто умеет слушать тишину луга, всегда самое чуткое сердце.»', author: '' }
+          ]
+        },
+        rabbit_shy: {
+          tag: '🐇 Пугливый заяц',
+          items: [
+            { text: '«Ой! Осторожность — лучший друг зайца. Быстрые лапы и надёжный куст ещё никого не подводили!»', author: '' },
+            { text: '«Шорох — и след простыл! Зато из зелёной листвы так уютно наблюдать за поляной.»', author: '' }
+          ]
+        },
+        rabbit_baby: {
+          tag: '🐰 Маленький зайчонок',
+          items: [
+            { text: '«Каждый прыжок — это маленькое чудо, когда на мгновение касаешься неба!»', author: '' },
+            { text: '«Мир такой огромный и тёплый, особенно когда ты ещё совсем маленький зайчонок.»', author: '' }
+          ]
+        },
+        meadow: {
+          tag: '🌾 Зелёная поляна',
+          items: [
+            { text: '«Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее.»', author: 'Иден Филлпоттс' },
+            { text: '«Слушай, как ветер перебирает травинки — у каждого луга есть своя тихая мелодия.»', author: '' }
+          ]
+        }
+      };
+
+      const quoteIndices = {};
+      const quoteCardEl = document.getElementById('quote-card');
+      const quoteTagEl = document.getElementById('quote-tag');
+      const quoteTextEl = document.getElementById('quote-text');
+      const quoteAuthorEl = document.getElementById('quote-author');
+      const quoteNoteEl = document.getElementById('quote-action-note');
+      let quoteHideTimer = null;
+
+      function showQuote(type, customNote, overrideItem) {
+        const entry = QUOTES[type];
+        if (!entry) return;
+        let item = overrideItem;
+        if (!item) {
+          const idx = quoteIndices[type] || 0;
+          item = entry.items[idx % entry.items.length];
+          quoteIndices[type] = idx + 1;
+        }
+        quoteTagEl.textContent = entry.tag;
+        quoteTextEl.textContent = item.text;
+        quoteAuthorEl.textContent = item.author ? '— ' + item.author : '';
+        quoteAuthorEl.style.display = item.author ? 'block' : 'none';
+        if (customNote) {
+          quoteNoteEl.textContent = customNote;
+          quoteNoteEl.classList.add('visible');
+        } else {
+          quoteNoteEl.textContent = '';
+          quoteNoteEl.classList.remove('visible');
+        }
+        quoteCardEl.classList.add('visible');
+        if (quoteHideTimer) clearTimeout(quoteHideTimer);
+        quoteHideTimer = setTimeout(() => {
+          quoteCardEl.classList.remove('visible');
+        }, 9500);
+      }
+
+      document.getElementById('quote-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        quoteCardEl.classList.remove('visible');
+        if (quoteHideTimer) clearTimeout(quoteHideTimer);
+      });
+
+      // =========================================================================
+      // Procedural Textures (Bark, Stump Rings, Meadow Soil/Grass, Sun Glow)
+      // =========================================================================
+      function createBarkTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#5c4130';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 160; i++) {
+          const x = rand() * 256;
+          const w = 2 + rand() * 7;
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(42,27,18,0.42)' : 'rgba(116,86,62,0.34)';
+          ctx.fillRect(x, 0, w, 256);
+        }
+        for (let i = 0; i < 240; i++) {
+          const x = rand() * 256;
+          const y = rand() * 256;
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(35,22,14,0.38)' : 'rgba(138,104,76,0.28)';
+          ctx.fillRect(x, y, 2 + rand() * 4, 14 + rand() * 34);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 3);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createStumpTopTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const cx = 128, cy = 128;
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 126);
+        grad.addColorStop(0, '#c89b67');
+        grad.addColorStop(0.7, '#dfb984');
+        grad.addColorStop(0.92, '#b98952');
+        grad.addColorStop(1, '#583d29');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Growth rings
+        for (let r = 10; r < 116; r += 8.5) {
+          ctx.beginPath();
+          for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.2) {
+            const wobble = Math.sin(a * 3 + r * 0.2) * 2.2 + Math.cos(a * 5 - r * 0.1) * 1.4;
+            const px = cx + Math.cos(a) * (r + wobble);
+            const py = cy + Math.sin(a) * (r + wobble);
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = 'rgba(110, 74, 38, 0.45)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        // Subtle radial wood cracks
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.07 + 0.3;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+          ctx.lineTo(cx + Math.cos(a + 0.05) * 98, cy + Math.sin(a + 0.05) * 98);
+          ctx.strokeStyle = 'rgba(84, 54, 28, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createMeadowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#5c8f3d';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 4200; i++) {
+          const x = rand() * 512;
+          const y = rand() * 512;
+          const rad = 2 + rand() * 11;
+          const pick = rand();
+          if (pick < 0.35) ctx.fillStyle = 'rgba(72, 122, 46, 0.24)';
+          else if (pick < 0.72) ctx.fillStyle = 'rgba(114, 162, 65, 0.22)';
+          else if (pick < 0.90) ctx.fillStyle = 'rgba(54, 96, 36, 0.22)';
+          else ctx.fillStyle = 'rgba(148, 174, 78, 0.16)';
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(9, 9);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createRadialGlowTexture(innerRGBA, midRGBA, outerRGBA) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 2, 128, 128, 128);
+        g.addColorStop(0.0, innerRGBA);
+        g.addColorStop(0.28, midRGBA);
+        g.addColorStop(0.7, outerRGBA);
+        g.addColorStop(1.0, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const barkTexture = createBarkTexture();
+      const stumpTopTexture = createStumpTopTexture();
+      const meadowTexture = createMeadowTexture();
+      const sunGlowTex = createRadialGlowTexture(
+        'rgba(255,255,240,1.0)',
+        'rgba(255,232,165,0.68)',
+        'rgba(255,190,110,0.16)'
+      );
+      const fireflyGlowTex = createRadialGlowTexture(
+        'rgba(255,255,200,1.0)',
+        'rgba(235,245,115,0.75)',
+        'rgba(180,220,70,0.12)'
+      );
+
+      // =========================================================================
+      // Sky Dome Shader + Sun + Crescent Moon
+      // =========================================================================
+      const skyUniforms = {
+        uZenithColor: { value: new THREE.Color(0x3a82d6) },
+        uMidColor: { value: new THREE.Color(0x88c7f7) },
+        uHorizonColor: { value: new THREE.Color(0xdcf1ff) },
+        uSunGlowColor: { value: new THREE.Color(0xfff4cf) },
+        uSunDir: { value: new THREE.Vector3(0.4, 0.78, -0.45).normalize() },
+        uStarOpacity: { value: 0.0 },
+        uTime: { value: 0.0 }
+      };
+
+      const skyMat = new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `
+          varying vec3 vWorldDir;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldDir = normalize(position);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uZenithColor;
+          uniform vec3 uMidColor;
+          uniform vec3 uHorizonColor;
+          uniform vec3 uSunGlowColor;
+          uniform vec3 uSunDir;
+          uniform float uStarOpacity;
+          uniform float uTime;
+          varying vec3 vWorldDir;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+
+          void main() {
+            vec3 dir = normalize(vWorldDir);
+            float h = clamp(dir.y, 0.0, 1.0);
+
+            // Smooth 3-band atmospheric sky gradient
+            vec3 sky = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+            sky = mix(sky, uZenithColor, smoothstep(0.22, 0.85, h));
+
+            // Directional horizon sunset blush concentrated toward the sun azimuth
+            float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+            float horizonBand = exp(-abs(dir.y) * 5.2);
+            float sunSide = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 2.2);
+            sky += uSunGlowColor * horizonBand * sunSide * 0.34;
+
+            // Soft solar aureole / halo
+            float sunHalo = pow(sunDot, 10.0) * 0.42 + pow(sunDot, 72.0) * 0.65;
+            float sunVis = smoothstep(-0.14, 0.06, uSunDir.y);
+            sky += uSunGlowColor * sunHalo * sunVis;
+
+            // Delicate twinkling twilight stars
+            if (uStarOpacity > 0.01 && dir.y > 0.06) {
+              vec2 starUV = dir.xz / (dir.y + 0.35) * 42.0;
+              vec2 cell = floor(starUV);
+              vec2 f = fract(starUV) - 0.5;
+              float rnd = hash21(cell);
+              if (rnd > 0.955) {
+                vec2 starOff = vec2(hash21(cell + 7.1) - 0.5, hash21(cell + 19.3) - 0.5) * 0.55;
+                float d = length(f - starOff);
+                float star = smoothstep(0.11, 0.015, d);
+                float twinkle = 0.65 + 0.35 * sin(uTime * (2.2 + rnd * 4.0) + rnd * 60.0);
+                float elevFade = smoothstep(0.06, 0.36, dir.y);
+                sky += vec3(0.95, 0.97, 1.0) * star * twinkle * elevFade * uStarOpacity * 1.15;
+              }
+            }
+
+            gl_FragColor = vec4(sky, 1.0);
+            #include <tonemapping_fragment>
+            #include <encodings_fragment>
+          }
+        `
+      });
+      const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 48, 32), skyMat);
+      scene.add(skyDome);
+
+      // Interactive clickable lists
+      const interactiveRoots = [];
+      function registerInteractive(obj, type, label, onClickExtra) {
+        obj.userData.interactive = { type, label, onClickExtra };
+        interactiveRoots.push(obj);
+      }
+
+      // 3D Sun Group
+      const sunGroup = new THREE.Group();
+      const sunOrbMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, fog: false });
+      const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(4.2, 24, 24), sunOrbMat);
+      sunGroup.add(sunOrb);
+
+      const sunHaloMat = new THREE.SpriteMaterial({
+        map: sunGlowTex,
+        color: 0xffe49a,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      });
+      const sunHalo = new THREE.Sprite(sunHaloMat);
+      sunHalo.scale.set(28, 28, 1);
+      sunGroup.add(sunHalo);
+
+      // Generous invisible hit sphere for easy clicking on the sun
+      const sunHit = new THREE.Mesh(
+        new THREE.SphereGeometry(7.5, 12, 12),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      sunGroup.add(sunHit);
+      scene.add(sunGroup);
+      registerInteractive(sunGroup, 'sun', 'Солнце');
+
+      // Delicate Twilight Moon (fades in gently during dusk)
+      const moonGroup = new THREE.Group();
+      const moonMat = new THREE.MeshBasicMaterial({
+        color: 0xeaf0ff,
+        transparent: true,
+        opacity: 0,
+        fog: false
+      });
+      const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(2.6, 20, 20), moonMat);
+      moonGroup.add(moonMesh);
+      const moonHaloMat = new THREE.SpriteMaterial({
+        map: sunGlowTex,
+        color: 0xa6c0ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      });
+      const moonHalo = new THREE.Sprite(moonHaloMat);
+      moonHalo.scale.set(16, 16, 1);
+      moonGroup.add(moonHalo);
+      scene.add(moonGroup);
+
+      // =========================================================================
+      // Lighting (Sun Directional + Hemisphere + Warm Fill)
+      // =========================================================================
+      const sunLight = new THREE.DirectionalLight(0xfff6e2, 1.75);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 75;
+      const shadowBound = 16.5;
+      sunLight.shadow.camera.left = -shadowBound;
+      sunLight.shadow.camera.right = shadowBound;
+      sunLight.shadow.camera.top = shadowBound;
+      sunLight.shadow.camera.bottom = -shadowBound;
+      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.normalBias = 0.032;
+      scene.add(sunLight);
+
+      const hemiLight = new THREE.HemisphereLight(0x98d2ff, 0x456930, 0.82);
+      scene.add(hemiLight);
+
+      const bounceLight = new THREE.DirectionalLight(0xffd7a8, 0.25);
+      bounceLight.position.set(-10, 8, 12);
+      scene.add(bounceLight);
+
+      // =========================================================================
+      // Terrain (Lush Undulating Green Meadow)
+      // =========================================================================
+      const terrainGeo = new THREE.PlaneGeometry(110, 110, 128, 128);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const tPos = terrainGeo.attributes.position;
+      const tColors = new Float32Array(tPos.count * 3);
+      const tmpCol = new THREE.Color();
+      const TREE_POS = new THREE.Vector3(-5.8, 0, -3.8);
+      TREE_POS.y = getGroundY(TREE_POS.x, TREE_POS.z);
+
+      for (let i = 0; i < tPos.count; i++) {
+        const vx = tPos.getX(i);
+        const vz = tPos.getZ(i);
+        const vy = getGroundY(vx, vz);
+        tPos.setY(i, vy);
+
+        const r = Math.hypot(vx, vz);
+        const dTree = Math.hypot(vx - TREE_POS.x, vz - TREE_POS.z);
+
+        // Rich sunny meadow center, deeper mossy shade around tree roots, softer valley green on outer hills
+        tmpCol.setRGB(0.68, 0.86, 0.44);
+        const patch = 0.5 + 0.5 * Math.sin(vx * 0.22 + 1.2) * Math.cos(vz * 0.19 - 0.5);
+        tmpCol.lerp(new THREE.Color(0.50, 0.74, 0.34), patch * 0.45);
+        if (dTree < 4.5) {
+          const f = 1 - dTree / 4.5;
+          tmpCol.lerp(new THREE.Color(0.36, 0.50, 0.25), f * 0.65);
+        }
+        if (r > 13) {
+          const hf = Math.min((r - 13) / 24, 1);
+          tmpCol.lerp(new THREE.Color(0.39, 0.63, 0.32), hf * 0.55);
+        }
+        tColors[i * 3] = tmpCol.r;
+        tColors[i * 3 + 1] = tmpCol.g;
+        tColors[i * 3 + 2] = tmpCol.b;
+      }
+      terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+      terrainGeo.computeVertexNormals();
+
+      const terrainMat = new THREE.MeshStandardMaterial({
+        map: meadowTexture,
+        vertexColors: true,
+        roughness: 0.96,
+        metalness: 0.0
+      });
+      const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      scene.add(terrainMesh);
+      registerInteractive(terrainMesh, 'meadow', 'Зелёная поляна');
+
+      // =========================================================================
+      // Obstacles Registry (so grass, flowers, and rabbit hops avoid clipping)
+      // =========================================================================
+      const obstacles = [];
+      function addObstacle(x, z, r) {
+        obstacles.push({ x, z, r });
+      }
+      function isInsideObstacle(x, z, extraMargin) {
+        const m = extraMargin || 0;
+        for (let i = 0; i < obstacles.length; i++) {
+          const o = obstacles[i];
+          if (Math.hypot(x - o.x, z - o.z) < o.r + m) return true;
+        }
+        return false;
+      }
+
+      // =========================================================================
+      // Helper: Organic Deformed Sphere / Icosahedron for Foliage & Rocks
+      // =========================================================================
+      function createOrganicBlobGeo(radius, detail, noiseAmp, freq, seed) {
+        const geo = new THREE.IcosahedronGeometry(radius, detail);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          const n =
+            Math.sin(v.x * freq + seed) * Math.cos(v.y * freq * 1.13 + seed * 1.7) * Math.sin(v.z * freq * 0.91 - seed * 0.6) +
+            0.45 * Math.cos((v.x + v.z) * freq * 1.65 + seed * 2.3);
+          const scale = 1.0 + n * noiseAmp;
+          v.multiplyScalar(scale);
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // =========================================================================
+      // Hero Tree with Lush Layered Canopy
+      // =========================================================================
+      const treeGroup = new THREE.Group();
+      treeGroup.position.copy(TREE_POS);
+      addObstacle(TREE_POS.x, TREE_POS.z, 1.45);
+
+      const barkMat = new THREE.MeshStandardMaterial({
+        map: barkTexture,
+        roughness: 0.92,
+        metalness: 0.02,
+        color: 0x8b674c
+      });
+
+      // Sculpted trunk using CatmullRomCurve3 + varying radius tube (custom loft)
+      function buildTaperedBranch(points, rStart, rEnd, radialSegs, tubularSegs) {
+        const curve = new THREE.CatmullRomCurve3(points);
+        const frames = curve.computeFrenetFrames(tubularSegs, false);
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        for (let i = 0; i <= tubularSegs; i++) {
+          const t = i / tubularSegs;
+          const p = curve.getPointAt(t);
+          const N = frames.normals[i];
+          const B = frames.binormals[i];
+          const rBase = THREE.MathUtils.lerp(rStart, rEnd, Math.pow(t, 0.85));
+          // Root flare at bottom
+          const flare = t < 0.22 ? Math.pow((0.22 - t) / 0.22, 2.0) * rStart * 0.55 : 0;
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const u = j / radialSegs;
+            const ang = u * Math.PI * 2;
+            const rootRidge = t < 0.25 ? (0.5 + 0.5 * Math.sin(ang * 5.0)) * flare : 0;
+            const r = rBase + rootRidge;
+            const sinA = Math.sin(ang);
+            const cosA = Math.cos(ang);
+            const vx = p.x + r * (cosA * N.x + sinA * B.x);
+            const vy = p.y + r * (cosA * N.y + sinA * B.y);
+            const vz = p.z + r * (cosA * N.z + sinA * B.z);
+            positions.push(vx, vy, vz);
+            uvs.push(u * 2, t * 3);
+          }
+        }
+
+        const stride = radialSegs + 1;
+        for (let i = 0; i < tubularSegs; i++) {
+          for (let j = 0; j < radialSegs; j++) {
+            const a = i * stride + j;
+            const b = (i + 1) * stride + j;
+            const c = (i + 1) * stride + (j + 1);
+            const d = i * stride + (j + 1);
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Main trunk
+      const trunkGeo = buildTaperedBranch([
+        new THREE.Vector3(0, -0.35, 0),
+        new THREE.Vector3(0.12, 1.2, 0.08),
+        new THREE.Vector3(-0.08, 2.7, -0.05),
+        new THREE.Vector3(0.05, 4.1, 0.04)
+      ], 0.56, 0.30, 14, 18);
+      const trunkMesh = new THREE.Mesh(trunkGeo, barkMat);
+      trunkMesh.castShadow = true;
+      trunkMesh.receiveShadow = true;
+      treeGroup.add(trunkMesh);
+
+      // Visible buttress roots gripping the soil
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.3;
+        const rootGeo = buildTaperedBranch([
+          new THREE.Vector3(Math.cos(a) * 0.25, 0.72, Math.sin(a) * 0.25),
+          new THREE.Vector3(Math.cos(a) * 0.78, 0.24, Math.sin(a) * 0.78),
+          new THREE.Vector3(Math.cos(a) * 1.42, -0.18, Math.sin(a) * 1.42)
+        ], 0.22, 0.06, 8, 8);
+        const rootMesh = new THREE.Mesh(rootGeo, barkMat);
+        rootMesh.castShadow = true;
+        rootMesh.receiveShadow = true;
+        treeGroup.add(rootMesh);
+      }
+
+      // Main spreading branches
+      const branchDefs = [
+        [[0.02, 3.0, 0.02], [1.1, 3.9, 0.85], [2.15, 4.75, 1.35]],
+        [[-0.04, 3.2, -0.02], [-1.25, 4.15, 0.75], [-2.25, 4.95, 1.15]],
+        [[0.0, 3.35, -0.05], [0.95, 4.45, -1.15], [1.75, 5.25, -1.95]],
+        [[-0.05, 3.1, -0.04], [-1.15, 4.25, -1.1], [-2.05, 5.15, -1.75]],
+        [[0.04, 3.8, 0.02], [0.22, 4.95, 0.15], [0.1, 5.95, -0.1]]
+      ];
+      branchDefs.forEach((pts) => {
+        const bGeo = buildTaperedBranch(
+          pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
+          0.22, 0.075, 9, 10
+        );
+        const bMesh = new THREE.Mesh(bGeo, barkMat);
+        bMesh.castShadow = true;
+        bMesh.receiveShadow = true;
+        treeGroup.add(bMesh);
+      });
+
+      // Lush billowing canopy clusters (subtle breeze animation stored in canopyPuffs)
+      const canopyGroup = new THREE.Group();
+      treeGroup.add(canopyGroup);
+      const canopyPuffs = [];
+      const leafPalette = [0x3c7a33, 0x4c8f3b, 0x5ea342, 0x72b349, 0x33692c, 0x82be51];
+      const leafMaterials = leafPalette.map((col) => new THREE.MeshStandardMaterial({
+        color: col,
+        roughness: 0.86,
+        metalness: 0.0,
+        flatShading: false
+      }));
+
+      const puffSpecs = [
+        // Lower lush skirt
+        [2.25, 4.65, 1.35, 1.55], [1.45, 4.55, 2.05, 1.38], [-0.25, 4.50, 2.20, 1.45],
+        [-1.85, 4.65, 1.55, 1.50], [-2.45, 4.85, 0.15, 1.48], [-1.95, 4.85, -1.55, 1.52],
+        [-0.35, 4.75, -2.25, 1.45], [1.45, 4.85, -1.85, 1.50], [2.45, 4.85, -0.35, 1.44],
+        // Mid lush crown
+        [1.45, 5.65, 0.95, 1.62], [-0.10, 5.60, 1.45, 1.58], [-1.45, 5.70, 0.75, 1.56],
+        [-1.55, 5.80, -0.85, 1.54], [0.05, 5.75, -1.45, 1.58], [1.55, 5.75, -0.75, 1.55],
+        [0.0, 5.35, 0.0, 1.85],
+        // Sun-kissed upper crown
+        [0.75, 6.55, 0.45, 1.42], [-0.75, 6.60, 0.40, 1.38], [0.05, 6.65, -0.65, 1.42],
+        [0.0, 7.25, 0.0, 1.25], [1.05, 6.25, -0.45, 1.22], [-1.05, 6.25, -0.40, 1.22],
+        // Extra airy outer sprigs
+        [2.95, 5.05, 0.65, 0.95], [-2.85, 5.15, 0.95, 0.98], [0.85, 4.80, 2.65, 0.96],
+        [-1.15, 4.90, -2.55, 1.02], [2.15, 5.55, -1.65, 1.02], [-2.35, 5.60, -0.95, 0.96]
+      ];
+
+      puffSpecs.forEach((s, idx) => {
+        const geo = createOrganicBlobGeo(s[3], 2, 0.16, 1.45, idx * 3.17);
+        // Lighter sunlit greens on upper clusters
+        const matIdx = s[1] > 6.1 ? (idx % 2 === 0 ? 3 : 5) : (idx % 4);
+        const mesh = new THREE.Mesh(geo, leafMaterials[matIdx]);
+        mesh.position.set(s[0], s[1], s[2]);
+        mesh.scale.set(1.08, 0.84, 1.06);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        canopyGroup.add(mesh);
+        canopyPuffs.push({
+          mesh,
+          basePos: mesh.position.clone(),
+          phase: idx * 0.77,
+          amp: 0.05 + (s[1] - 4.3) * 0.015
+        });
+      });
+
+      scene.add(treeGroup);
+      registerInteractive(treeGroup, 'tree', 'Раскидистое дерево');
+
+      // =========================================================================
+      // Old Tree Stump (with growth rings, roots, shelf mushrooms & green sprout)
+      // =========================================================================
+      const STUMP_POS = new THREE.Vector3(4.5, 0, 3.1);
+      STUMP_POS.y = getGroundY(STUMP_POS.x, STUMP_POS.z);
+      addObstacle(STUMP_POS.x, STUMP_POS.z, 1.05);
+
+      const stumpGroup = new THREE.Group();
+      stumpGroup.position.copy(STUMP_POS);
+
+      const stumpSideGeo = new THREE.CylinderGeometry(0.58, 0.78, 0.82, 16, 4, true);
+      const spPos = stumpSideGeo.attributes.position;
+      for (let i = 0; i < spPos.count; i++) {
+        const vx = spPos.getX(i);
+        const vy = spPos.getY(i);
+        const vz = spPos.getZ(i);
+        const a = Math.atan2(vz, vx);
+        const bottomFactor = Math.max(0, (0.1 - vy) / 0.51);
+        const ridge = (0.5 + 0.5 * Math.sin(a * 6.0 + 0.5)) * 0.14 * bottomFactor + Math.sin(a * 11) * 0.025;
+        const r = Math.hypot(vx, vz) + ridge;
+        spPos.setX(i, Math.cos(a) * r);
+        spPos.setZ(i, Math.sin(a) * r);
+      }
+      stumpSideGeo.computeVertexNormals();
+      const stumpSide = new THREE.Mesh(stumpSideGeo, barkMat);
+      stumpSide.position.y = 0.34;
+      stumpSide.castShadow = true;
+      stumpSide.receiveShadow = true;
+      stumpGroup.add(stumpSide);
+
+      const stumpTopMat = new THREE.MeshStandardMaterial({
+        map: stumpTopTexture,
+        roughness: 0.86,
+        metalness: 0.0
+      });
+      const stumpTop = new THREE.Mesh(new THREE.CircleGeometry(0.58, 20), stumpTopMat);
+      stumpTop.rotation.x = -Math.PI / 2;
+      stumpTop.position.y = 0.751;
+      stumpTop.receiveShadow = true;
+      stumpGroup.add(stumpTop);
+
+      // Tiny moss cushion & two charming shelf mushrooms on stump side
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x4c7e31, roughness: 0.95 });
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(createOrganicBlobGeo(0.14 + rand() * 0.07, 1, 0.2, 2.5, i * 4.1), mossMat);
+        const ang = 2.1 + i * 0.42;
+        m.position.set(Math.cos(ang) * 0.66, 0.12 + (i % 2) * 0.12, Math.sin(ang) * 0.66);
+        m.scale.set(1.2, 0.55, 1.1);
+        stumpGroup.add(m);
+      }
+
+      const shroomMat = new THREE.MeshStandardMaterial({ color: 0xe8cfb0, roughness: 0.78 });
+      const shroomCapMat = new THREE.MeshStandardMaterial({ color: 0xc87443, roughness: 0.72 });
+      [
+        { x: -0.62, y: 0.34, z: 0.22, s: 1.0 },
+        { x: -0.56, y: 0.22, z: 0.36, s: 0.72 }
+      ].forEach((sh) => {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * sh.s, 0.06 * sh.s, 0.05 * sh.s, 10), shroomCapMat);
+        disc.position.set(sh.x, sh.y, sh.z);
+        disc.rotation.z = 0.18;
+        disc.castShadow = true;
+        stumpGroup.add(disc);
+      });
+
+      // Little living sprout with two leaves growing beside the stump
+      const sproutGroup = new THREE.Group();
+      sproutGroup.position.set(0.52, 0.42, 0.28);
+      const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.42, 6), new THREE.MeshStandardMaterial({ color: 0x5c7f34, roughness: 0.85 }));
+      twig.position.y = 0.2;
+      twig.rotation.z = -0.35;
+      sproutGroup.add(twig);
+      const sproutLeafGeo = new THREE.SphereGeometry(0.09, 8, 6);
+      sproutLeafGeo.scale(1.6, 0.32, 0.75);
+      const sproutLeafMat = new THREE.MeshStandardMaterial({ color: 0x6db542, roughness: 0.7 });
+      const leaf1 = new THREE.Mesh(sproutLeafGeo, sproutLeafMat);
+      leaf1.position.set(0.14, 0.38, 0.04);
+      leaf1.rotation.set(0.2, 0.4, 0.45);
+      sproutGroup.add(leaf1);
+      const leaf2 = new THREE.Mesh(sproutLeafGeo, sproutLeafMat);
+      leaf2.position.set(0.05, 0.31, -0.06);
+      leaf2.rotation.set(-0.2, -0.8, 0.65);
+      sproutGroup.add(leaf2);
+      stumpGroup.add(sproutGroup);
+
+      scene.add(stumpGroup);
+      registerInteractive(stumpGroup, 'stump', 'Старый пень');
+
+      // =========================================================================
+      // Mossy Rocks (Natural Boulder Clusters)
+      // =========================================================================
+      const rockMat1 = new THREE.MeshStandardMaterial({ color: 0x878b89, roughness: 0.92, metalness: 0.04 });
+      const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x767a75, roughness: 0.94, metalness: 0.03 });
+      const rockMat3 = new THREE.MeshStandardMaterial({ color: 0x99958b, roughness: 0.90, metalness: 0.04 });
+
+      function createRockCluster(cx, cz, specs, seedBase) {
+        const group = new THREE.Group();
+        const cy = getGroundY(cx, cz);
+        group.position.set(cx, cy, cz);
+        let maxR = 0.6;
+        specs.forEach((sp, i) => {
+          const geo = createOrganicBlobGeo(sp.r, 2, 0.19, 1.55, seedBase + i * 5.3);
+          const mat = i % 3 === 0 ? rockMat1 : i % 3 === 1 ? rockMat2 : rockMat3;
+          const m = new THREE.Mesh(geo, mat);
+          const localY = getGroundY(cx + sp.x, cz + sp.z) - cy;
+          m.position.set(sp.x, localY + sp.r * sp.sy * 0.48, sp.z);
+          m.scale.set(sp.sx, sp.sy, sp.sz);
+          m.rotation.set(sp.rx || 0, sp.ry || 0, sp.rz || 0);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          group.add(m);
+
+          if (sp.moss) {
+            const mossCap = new THREE.Mesh(
+              createOrganicBlobGeo(sp.r * 0.56, 1, 0.18, 2.2, seedBase + i * 9.1),
+              mossMat
+            );
+            mossCap.position.set(sp.x - sp.r * 0.12, localY + sp.r * sp.sy * 0.95, sp.z - sp.r * 0.06);
+            mossCap.scale.set(sp.sx * 0.95, 0.34, sp.sz * 0.9);
+            mossCap.receiveShadow = true;
+            group.add(mossCap);
+          }
+          maxR = Math.max(maxR, Math.hypot(sp.x, sp.z) + sp.r * Math.max(sp.sx, sp.sz));
+        });
+        addObstacle(cx, cz, maxR * 0.85);
+        scene.add(group);
+        registerInteractive(group, 'rock', 'Мшистые камни');
+        return group;
+      }
+
+      createRockCluster(-3.9, 4.4, [
+        { x: 0, z: 0, r: 0.64, sx: 1.25, sy: 0.72, sz: 1.05, ry: 0.4, moss: true },
+        { x: 0.72, z: 0.32, r: 0.38, sx: 1.15, sy: 0.65, sz: 0.95, ry: 1.4, moss: false },
+        { x: -0.58, z: 0.46, r: 0.28, sx: 1.2, sy: 0.58, sz: 1.0, ry: 2.3, moss: false }
+      ], 12.4);
+
+      createRockCluster(5.8, -4.3, [
+        { x: 0, z: 0, r: 0.82, sx: 1.32, sy: 0.78, sz: 1.02, ry: -0.6, moss: true },
+        { x: -0.92, z: 0.36, r: 0.46, sx: 1.12, sy: 0.68, sz: 1.08, ry: 0.8, moss: true },
+        { x: 0.75, z: 0.55, r: 0.34, sx: 1.15, sy: 0.55, sz: 0.92, ry: 1.9, moss: false }
+      ], 37.8);
+
+      createRockCluster(-7.8, 1.9, [
+        { x: 0, z: 0, r: 0.56, sx: 1.18, sy: 0.70, sz: 1.0, ry: 1.1, moss: true },
+        { x: 0.55, z: -0.4, r: 0.32, sx: 1.1, sy: 0.62, sz: 0.9, ry: 0.2, moss: false }
+      ], 61.2);
+
+      // =========================================================================
+      // Lush Flowering / Berry Bushes (including Refuge Bush for Shy Rabbit!)
+      // =========================================================================
+      const bushes = [];
+      const bushColors = [0x2e6a2c, 0x3b7d34, 0x4b913d, 0x265c26];
+      const bushMats = bushColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88 }));
+      const berryMat = new THREE.MeshStandardMaterial({ color: 0xd9434e, roughness: 0.42 });
+      const blossomMat = new THREE.MeshStandardMaterial({ color: 0xfff0f5, roughness: 0.65 });
+
+      function createBush(cx, cz, scale, hasBerries, isRefuge, seed) {
+        const group = new THREE.Group();
+        const cy = getGroundY(cx, cz);
+        group.position.set(cx, cy, cz);
+
+        const puffs = [];
+        const count = isRefuge ? 11 : 8;
+        for (let i = 0; i < count; i++) {
+          const ring = i === 0 ? 0 : (i < 6 ? 0.58 : 0.95);
+          const ang = (i / Math.max(1, count - 1)) * Math.PI * 2 + seed;
+          const r = (i === 0 ? 0.82 : 0.48 + rand() * 0.26) * scale;
+          const geo = createOrganicBlobGeo(r, 2, 0.17, 1.8, seed + i * 3.7);
+          const m = new THREE.Mesh(geo, bushMats[i % bushMats.length]);
+          const px = Math.cos(ang) * ring * scale;
+          const pz = Math.sin(ang) * ring * scale;
+          const py = (i === 0 ? 0.66 : (i < 6 ? 0.48 : 0.36)) * scale;
+          m.position.set(px, py, pz);
+          m.scale.set(1.12, 0.88, 1.08);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          group.add(m);
+          puffs.push({ mesh: m, basePos: m.position.clone(), phase: i * 1.1 + seed });
+        }
+
+        // Little berries or pastel bush blossoms
+        const accentCount = isRefuge ? 16 : 9;
+        const accentGeo = new THREE.SphereGeometry(0.048 * scale, 7, 6);
+        for (let i = 0; i < accentCount; i++) {
+          const ang = rand() * Math.PI * 2;
+          const el = 0.25 + rand() * 0.95;
+          const dist = (0.72 + rand() * 0.38) * scale;
+          const dot = new THREE.Mesh(accentGeo, hasBerries ? berryMat : blossomMat);
+          dot.position.set(
+            Math.cos(ang) * Math.cos(el) * dist,
+            0.46 * scale + Math.sin(el) * dist * 0.65,
+            Math.sin(ang) * Math.cos(el) * dist
+          );
+          group.add(dot);
+        }
+
+        // Refuge bush doesn't block the shy rabbit from entering it, only general random wander
+        addObstacle(cx, cz, 1.25 * scale);
+        scene.add(group);
+
+        const bushObj = {
+          group,
+          puffs,
+          pos: new THREE.Vector3(cx, cy, cz),
+          scale,
+          isRefuge,
+          rustleAmp: 0,
+          rustleTime: 0
+        };
+        bushes.push(bushObj);
+
+        registerInteractive(group, 'bush', isRefuge ? 'Укромный ягодный куст' : 'Пышный куст', () => {
+          bushObj.rustleAmp = Math.max(bushObj.rustleAmp, 0.75);
+        });
+        return bushObj;
+      }
+
+      const refugeBush = createBush(6.8, -1.5, 1.22, true, true, 1.2);
+      createBush(7.9, 1.6, 1.05, false, false, 4.7);
+      createBush(-7.5, -0.7, 1.12, true, false, 8.3);
+      createBush(-6.6, 3.8, 1.02, false, false, 12.9);
+      createBush(-1.6, -6.9, 1.18, true, false, 16.4);
+      createBush(3.1, -6.7, 1.06, false, false, 21.1);
+
+      // Soft distant background shrubs on outer rolling hills for scenic depth
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + randRange(-0.14, 0.14);
+        const dist = randRange(15.5, 25.0);
+        const bx = Math.cos(ang) * dist;
+        const bz = Math.sin(ang) * dist;
+        const by = getGroundY(bx, bz);
+        const g = new THREE.Group();
+        g.position.set(bx, by, bz);
+        const sc = randRange(1.1, 2.2);
+        for (let k = 0; k < 4; k++) {
+          const m = new THREE.Mesh(
+            createOrganicBlobGeo(0.75 * sc, 1, 0.18, 1.4, i * 4 + k),
+            bushMats[(i + k) % bushMats.length]
+          );
+          m.position.set(randRange(-0.6, 0.6) * sc, (0.55 + randRange(0, 0.4)) * sc, randRange(-0.6, 0.6) * sc);
+          m.scale.set(1.2, 0.85, 1.1);
+          g.add(m);
+        }
+        scene.add(g);
+      }
+
+      // =========================================================================
+      // Daisies (Ромашки) & Tulips (Тюльпаны) with Wind Sway
+      // =========================================================================
+      const swayFlowers = [];
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x45802f, roughness: 0.82 });
+      const flowerLeafMat = new THREE.MeshStandardMaterial({ color: 0x4d8e35, roughness: 0.78, side: THREE.DoubleSide });
+      const daisyPetalMat = new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.55 });
+      const daisyCenterMat = new THREE.MeshStandardMaterial({ color: 0xf4be2a, roughness: 0.62 });
+
+      const daisyPetalGeo = new THREE.SphereGeometry(0.068, 7, 5);
+      daisyPetalGeo.scale(1.65, 0.24, 0.52);
+      const daisyCenterGeo = new THREE.SphereGeometry(0.072, 10, 8);
+      daisyCenterGeo.scale(1.0, 0.52, 1.0);
+
+      function createDaisyCluster(cx, cz, count) {
+        const cluster = new THREE.Group();
+        const cy = getGroundY(cx, cz);
+        cluster.position.set(cx, cy, cz);
+
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + randRange(-0.4, 0.4);
+          const dist = i === 0 ? 0 : randRange(0.18, 0.72);
+          const fx = cx + Math.cos(ang) * dist;
+          const fz = cz + Math.sin(ang) * dist;
+          if (isInsideObstacle(fx, fz, 0.25)) continue;
+          const fy = getGroundY(fx, fz) - cy;
+
+          const flower = new THREE.Group();
+          flower.position.set(fx - cx, fy, fz - cz);
+          const h = randRange(0.32, 0.56);
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.017, h, 5), stemMat);
+          stem.position.y = h * 0.5;
+          stem.castShadow = true;
+          flower.add(stem);
+
+          // Tiny basal leaves
+          for (let l = 0; l < 2; l++) {
+            const lf = new THREE.Mesh(daisyPetalGeo, flowerLeafMat);
+            lf.scale.set(1.2, 0.9, 1.1);
+            lf.position.set(l === 0 ? 0.05 : -0.05, h * 0.22, 0);
+            lf.rotation.set(0.1, l * Math.PI + randRange(-0.4, 0.4), 0.55);
+            flower.add(lf);
+          }
+
+          const head = new THREE.Group();
+          head.position.y = h;
+          head.rotation.set(randRange(-0.22, 0.22), randRange(0, Math.PI * 2), randRange(-0.22, 0.22));
+
+          const center = new THREE.Mesh(daisyCenterGeo, daisyCenterMat);
+          head.add(center);
+
+          const numPetals = 11;
+          for (let p = 0; p < numPetals; p++) {
+            const pa = (p / numPetals) * Math.PI * 2;
+            const petal = new THREE.Mesh(daisyPetalGeo, daisyPetalMat);
+            petal.position.set(Math.cos(pa) * 0.115, -0.005, Math.sin(pa) * 0.115);
+            petal.rotation.y = -pa;
+            petal.rotation.z = -0.14;
+            head.add(petal);
+          }
+
+          flower.add(head);
+          cluster.add(flower);
+          swayFlowers.push({
+            mesh: flower,
+            wx: fx,
+            wz: fz,
+            phase: rand() * Math.PI * 2,
+            amp: 0.09 + h * 0.12
+          });
+        }
+
+        // Invisible click sphere so daisies are easy and joyful to tap
+        const hit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.85, 8, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hit.position.y = 0.35;
+        cluster.add(hit);
+
+        scene.add(cluster);
+        registerInteractive(cluster, 'daisy', 'Ромашки');
+      }
+
+      createDaisyCluster(-0.9, 4.5, 7);
+      createDaisyCluster(1.8, 4.3, 6);
+      createDaisyCluster(-4.1, 1.1, 6);
+      createDaisyCluster(3.4, -0.7, 5);
+      createDaisyCluster(-1.7, -2.7, 6);
+      createDaisyCluster(5.5, 1.5, 5);
+
+      // Tulips (Sculpted cupped petals + arching leaves)
+      const tulipColors = [0xe23b4e, 0xf7b928, 0xf26c89, 0xf5843d, 0xa857c7];
+      const tulipMats = tulipColors.map((c) => new THREE.MeshStandardMaterial({
+        color: c,
+        roughness: 0.45,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      }));
+
+      // Cupped tulip petal geometry (curved shell)
+      function createTulipPetalGeo() {
+        const geo = new THREE.SphereGeometry(0.11, 8, 8, 0, Math.PI * 0.65, 0.18, Math.PI * 0.78);
+        geo.scale(0.82, 1.55, 0.82);
+        return geo;
+      }
+      const tulipPetalGeo = createTulipPetalGeo();
+      const tulipLeafGeo = new THREE.PlaneGeometry(0.095, 0.34, 2, 5);
+      const tlPos = tulipLeafGeo.attributes.position;
+      for (let i = 0; i < tlPos.count; i++) {
+        const y = tlPos.getY(i) + 0.17; // 0 to 0.34
+        const t = y / 0.34;
+        const taper = Math.sin(t * Math.PI);
+        tlPos.setX(i, tlPos.getX(i) * (0.2 + 0.85 * taper));
+        tlPos.setY(i, y);
+        tlPos.setZ(i, Math.pow(t, 1.8) * 0.09);
+      }
+      tulipLeafGeo.computeVertexNormals();
+
+      function createTulipCluster(cx, cz, count, colorOffset) {
+        const cluster = new THREE.Group();
+        const cy = getGroundY(cx, cz);
+        cluster.position.set(cx, cy, cz);
+
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + randRange(-0.35, 0.35);
+          const dist = i === 0 ? 0.05 : randRange(0.20, 0.68);
+          const fx = cx + Math.cos(ang) * dist;
+          const fz = cz + Math.sin(ang) * dist;
+          if (isInsideObstacle(fx, fz, 0.25)) continue;
+          const fy = getGroundY(fx, fz) - cy;
+
+          const tulip = new THREE.Group();
+          tulip.position.set(fx - cx, fy, fz - cz);
+          const h = randRange(0.42, 0.64);
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.021, h, 6), stemMat);
+          stem.position.y = h * 0.5;
+          stem.castShadow = true;
+          tulip.add(stem);
+
+          // Two graceful arching leaves embracing the stem
+          for (let l = 0; l < 2; l++) {
+            const leaf = new THREE.Mesh(tulipLeafGeo, flowerLeafMat);
+            leaf.position.y = 0.04;
+            leaf.rotation.y = l * Math.PI + randRange(-0.3, 0.3);
+            leaf.rotation.x = 0.22;
+            tulip.add(leaf);
+          }
+
+          // Goblet bloom of 6 overlapping cupped petals
+          const bloom = new THREE.Group();
+          bloom.position.y = h + 0.06;
+          const mat = tulipMats[(colorOffset + i) % tulipMats.length];
+          for (let p = 0; p < 6; p++) {
+            const pa = (p / 6) * Math.PI * 2;
+            const pMesh = new THREE.Mesh(tulipPetalGeo, mat);
+            const rOff = p % 2 === 0 ? 0.028 : 0.042;
+            pMesh.position.set(Math.cos(pa) * rOff, 0.02, Math.sin(pa) * rOff);
+            pMesh.rotation.y = -pa - Math.PI * 0.32;
+            pMesh.rotation.z = p % 2 === 0 ? -0.06 : -0.14;
+            pMesh.castShadow = true;
+            bloom.add(pMesh);
+          }
+
+          tulip.add(bloom);
+          cluster.add(tulip);
+          swayFlowers.push({
+            mesh: tulip,
+            wx: fx,
+            wz: fz,
+            phase: rand() * Math.PI * 2,
+            amp: 0.08 + h * 0.11
+          });
+        }
+
+        const hit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.85, 8, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hit.position.y = 0.4;
+        cluster.add(hit);
+
+        scene.add(cluster);
+        registerInteractive(cluster, 'tulip', 'Тюльпаны');
+      }
+
+      createTulipCluster(2.7, 3.6, 6, 0);
+      createTulipCluster(-3.1, 2.8, 6, 2);
+      createTulipCluster(0.6, -2.6, 6, 1);
+      createTulipCluster(-5.1, -0.3, 5, 3);
+      createTulipCluster(4.6, -2.5, 5, 4);
+
+      // =========================================================================
+      // Wind-Swaying Instanced Grass (10,500 tapered curved blades in 1 draw call)
+      // =========================================================================
+      const GRASS_COUNT = 10500;
+      const bladePositions = new Float32Array([
+        -0.50, 0.00, 0.00,
+         0.50, 0.00, 0.00,
+        -0.38, 0.35, 0.02,
+         0.38, 0.35, 0.02,
+        -0.20, 0.70, 0.07,
+         0.20, 0.70, 0.07,
+         0.00, 1.00, 0.15
+      ]);
+      const bladeUvs = new Float32Array([
+        0, 0.00,  1, 0.00,
+        0, 0.35,  1, 0.35,
+        0, 0.70,  1, 0.70,
+        0.5, 1.00
+      ]);
+      const bladeIndices = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6];
+
+      const grassGeo = new THREE.InstancedBufferGeometry();
+      grassGeo.setAttribute('position', new THREE.BufferAttribute(bladePositions, 3));
+      grassGeo.setAttribute('uv', new THREE.BufferAttribute(bladeUvs, 2));
+      grassGeo.setIndex(bladeIndices);
+
+      const offsets = new Float32Array(GRASS_COUNT * 3);
+      const params = new Float32Array(GRASS_COUNT * 4);
+      const colorVars = new Float32Array(GRASS_COUNT * 3);
+
+      let placed = 0;
+      let attempts = 0;
+      while (placed < GRASS_COUNT && attempts < GRASS_COUNT * 4) {
+        attempts++;
+        // Denser in the foreground/midground clearing, tapering gracefully out to r=23
+        const u = Math.pow(rand(), 0.62);
+        const radius = u * 23.0;
+        const ang = rand() * Math.PI * 2;
+        const gx = Math.cos(ang) * radius;
+        const gz = Math.sin(ang) * radius;
+
+        // Avoid placing grass directly inside tree trunk or stump core
+        if (Math.hypot(gx - TREE_POS.x, gz - TREE_POS.z) < 0.88) continue;
+        if (Math.hypot(gx - STUMP_POS.x, gz - STUMP_POS.z) < 0.72) continue;
+
+        const gy = getGroundY(gx, gz);
+        offsets[placed * 3] = gx;
+        offsets[placed * 3 + 1] = gy - 0.03;
+        offsets[placed * 3 + 2] = gz;
+
+        // Slightly taller tufts around rocks and outer rim
+        const nearRock = isInsideObstacle(gx, gz, 0.55) ? 1.25 : 1.0;
+        const height = randRange(0.26, 0.66) * nearRock;
+        const width = randRange(0.038, 0.072);
+        const rotY = rand() * Math.PI * 2;
+        const lean = randRange(0.14, 0.42);
+        params[placed * 4] = height;
+        params[placed * 4 + 1] = width;
+        params[placed * 4 + 2] = rotY;
+        params[placed * 4 + 3] = lean;
+
+        // Natural meadow color variation (lush green, warm yellow-green, deeper clover green)
+        const v = rand();
+        colorVars[placed * 3] = 0.84 + v * 0.34;
+        colorVars[placed * 3 + 1] = 0.86 + rand() * 0.28;
+        colorVars[placed * 3 + 2] = 0.76 + rand() * 0.34;
+        placed++;
+      }
+
+      grassGeo.instanceCount = placed;
+      grassGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+      grassGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(params, 4));
+      grassGeo.setAttribute('aColorVar', new THREE.InstancedBufferAttribute(colorVars, 3));
+
+      const grassUniforms = {
+        uTime: { value: 0.0 },
+        uWindDir: { value: new THREE.Vector2(0.86, 0.51).normalize() },
+        uWindStrength: { value: 0.85 },
+        uSunDir: { value: new THREE.Vector3(0.4, 0.78, -0.45).normalize() },
+        uSunColor: { value: new THREE.Color(0xfff6e2) },
+        uSkyColor: { value: new THREE.Color(0x98d2ff) },
+        uGroundColor: { value: new THREE.Color(0x456930) },
+        uFogColor: { value: new THREE.Color(0xc4e5fa) },
+        uFogDensity: { value: 0.014 },
+        uSunIntensity: { value: 1.45 },
+        uAmbientIntensity: { value: 0.82 },
+        uTreePos: { value: TREE_POS.clone() },
+        uTreeShadowR: { value: 3.45 }
+      };
+
+      const grassMat = new THREE.ShaderMaterial({
+        uniforms: grassUniforms,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          attribute vec3 aOffset;
+          attribute vec4 aParams;
+          attribute vec3 aColorVar;
+
+          uniform float uTime;
+          uniform vec2 uWindDir;
+          uniform float uWindStrength;
+          uniform vec3 uSunDir;
+          uniform vec3 uTreePos;
+          uniform float uTreeShadowR;
+
+          varying float vHeight;
+          varying vec3 vColorVar;
+          varying float vSunFacing;
+          varying float vTreeShade;
+          varying float vFogDepth;
+          varying vec3 vNormalDir;
+
+          void main() {
+            float h = uv.y;
+            vHeight = h;
+            vColorVar = aColorVar;
+
+            float bladeH = aParams.x;
+            float bladeW = aParams.y;
+            float rotY = aParams.z;
+            float lean = aParams.w;
+
+            vec3 pos = vec3(position.x * bladeW, position.y * bladeH, position.z * bladeH);
+            pos.z += lean * h * h * bladeH;
+
+            float c = cos(rotY);
+            float s = sin(rotY);
+            vec3 rotPos = vec3(pos.x * c - pos.z * s, pos.y, pos.x * s + pos.z * c);
+
+            // Multi-frequency traveling wind gusts across the meadow
+            vec2 wp = aOffset.xz;
+            float wave1 = sin(dot(wp, uWindDir) * 0.30 - uTime * 1.75);
+            float wave2 = 0.50 * sin(wp.x * 0.55 - wp.y * 0.41 - uTime * 2.55);
+            float wave3 = 0.25 * cos(wp.x * 0.92 + wp.y * 0.84 - uTime * 3.70);
+            float gustEnvelope = 0.52 + 0.48 * sin(dot(wp, vec2(0.11, 0.07)) - uTime * 0.62);
+            float bend = (0.28 + (wave1 + wave2 + wave3) * 0.30) * gustEnvelope * uWindStrength * h * h;
+            float flutter = sin(uTime * 4.4 + rotY * 5.0 + wp.x * 1.6 + wp.y * 1.2) * 0.036 * h * h;
+
+            vec3 worldPos = aOffset + rotPos;
+            worldPos.x += uWindDir.x * bend * bladeH + flutter;
+            worldPos.z += uWindDir.y * bend * bladeH + flutter * 0.65;
+            worldPos.y -= min(abs(bend) * 0.18 * bladeH, bladeH * 0.24);
+
+            vec3 nLocal = normalize(vec3(-s * 0.32, 0.90, c * 0.32));
+            vNormalDir = normalize(nLocal + vec3(uWindDir.x * bend * 0.35, 0.0, uWindDir.y * bend * 0.35));
+
+            // Soft dappled shadow under the hero tree that moves with the sun
+            float sunUp = smoothstep(-0.04, 0.16, uSunDir.y);
+            vec2 sunProj = uSunDir.xz / max(uSunDir.y, 0.22);
+            vec2 shadeCenter = uTreePos.xz - sunProj * 3.9;
+            float dShade = length(aOffset.xz - shadeCenter);
+            float shadeMask = smoothstep(uTreeShadowR * 0.55, uTreeShadowR * 1.32, dShade);
+            vTreeShade = mix(1.0, mix(0.44, 1.0, shadeMask), sunUp);
+
+            vec4 mvPos = modelViewMatrix * vec4(worldPos, 1.0);
+            vFogDepth = -mvPos.z;
+
+            vec3 viewDir = normalize(cameraPosition - worldPos);
+            vSunFacing = pow(max(dot(viewDir, -normalize(uSunDir)), 0.0), 3.0) * sunUp;
+
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          uniform vec3 uSkyColor;
+          uniform vec3 uGroundColor;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          uniform float uSunIntensity;
+          uniform float uAmbientIntensity;
+
+          varying float vHeight;
+          varying vec3 vColorVar;
+          varying float vSunFacing;
+          varying float vTreeShade;
+          varying float vFogDepth;
+          varying vec3 vNormalDir;
+
+          void main() {
+            vec3 baseCol = vec3(0.14, 0.34, 0.11) * vColorVar;
+            vec3 tipCol  = vec3(0.46, 0.69, 0.23) * vColorVar;
+            vec3 albedo  = mix(baseCol, tipCol, smoothstep(0.0, 0.92, vHeight));
+
+            float ao = mix(0.52, 1.0, smoothstep(0.0, 0.65, vHeight));
+            float sunUp = smoothstep(-0.05, 0.16, uSunDir.y);
+            float ndl = max(dot(vNormalDir, normalize(uSunDir)), 0.0) * 0.62 + 0.38;
+
+            vec3 direct = uSunColor * (uSunIntensity * sunUp * ndl * vTreeShade);
+            vec3 hemi = mix(uGroundColor, uSkyColor, 0.45 + 0.55 * vHeight) * uAmbientIntensity;
+            vec3 sss = uSunColor * (vSunFacing * 0.46 * vHeight * vTreeShade * uSunIntensity);
+
+            vec3 col = albedo * (hemi * ao + direct * (0.45 + 0.55 * vHeight)) + sss * albedo;
+
+            float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+            col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <encodings_fragment>
+          }
+        `
+      });
+
+      const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+      grassMesh.frustumCulled = false;
+      scene.add(grassMesh);
+
+      // =========================================================================
+      // Drifting 3D Fluffy Clouds
+      // =========================================================================
+      const clouds = [];
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffe6cc,
+        emissiveIntensity: 0.12,
+        roughness: 0.95,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.94
+      });
+
+      function createCloud(x, y, z, scale, speed) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        const puffs = [
+          [0, 0.2, 0, 1.55],
+          [-1.35, -0.05, 0.15, 1.18],
+          [1.40, -0.08, -0.1, 1.24],
+          [-0.65, 0.55, -0.25, 1.10],
+          [0.72, 0.48, 0.28, 1.05],
+          [-2.2, -0.25, 0.0, 0.84],
+          [2.3, -0.28, 0.05, 0.88]
+        ];
+        puffs.forEach((p, idx) => {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(p[3] * scale, 14, 12), cloudMat);
+          m.position.set(p[0] * scale, p[1] * scale, p[2] * scale);
+          m.scale.set(1.22, 0.76, 0.96);
+          g.add(m);
+        });
+        scene.add(g);
+        registerInteractive(g, 'cloud', 'Облако');
+        clouds.push({ group: g, speed, baseY: y, phase: rand() * Math.PI * 2 });
+      }
+
+      createCloud(-24, 19.5, -28, 1.65, 0.45);
+      createCloud(4, 22.0, -34, 1.90, 0.34);
+      createCloud(28, 18.0, -22, 1.45, 0.52);
+      createCloud(-36, 21.5, -6, 1.55, 0.39);
+      createCloud(18, 24.0, -45, 2.15, 0.28);
+      createCloud(-12, 23.0, 18, 1.50, 0.42);
+      createCloud(34, 20.5, 10, 1.40, 0.48);
+      createCloud(-28, 17.5, -44, 1.75, 0.33);
+
+      // =========================================================================
+      // Fluttering 3D Butterflies on Smooth Flight Trajectories
+      // =========================================================================
+      const butterflies = [];
+      const butterflyBodyMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.7 });
+
+      function createWingGeometry(isUpper) {
+        const shape = new THREE.Shape();
+        if (isUpper) {
+          shape.moveTo(0, 0);
+          shape.bezierCurveTo(0.06, 0.14, 0.22, 0.17, 0.23, 0.04);
+          shape.bezierCurveTo(0.24, -0.04, 0.11, -0.06, 0, -0.02);
+        } else {
+          shape.moveTo(0, -0.01);
+          shape.bezierCurveTo(0.11, -0.02, 0.17, -0.10, 0.13, -0.16);
+          shape.bezierCurveTo(0.08, -0.20, 0.02, -0.14, 0, -0.06);
+        }
+        const geo = new THREE.ShapeGeometry(shape, 10);
+        geo.rotateX(-Math.PI / 2); // lie in XZ plane, extending along +X
+        return geo;
+      }
+      const upperWingGeo = createWingGeometry(true);
+      const lowerWingGeo = createWingGeometry(false);
+
+      function createButterfly(cfg) {
+        const root = new THREE.Group();
+
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.12, 4, 6), butterflyBodyMat);
+        body.rotation.x = Math.PI / 2;
+        root.add(body);
+
+        const wingMatMain = new THREE.MeshStandardMaterial({
+          color: cfg.color,
+          emissive: cfg.color,
+          emissiveIntensity: 0.16,
+          roughness: 0.5,
+          side: THREE.DoubleSide
+        });
+        const wingMatAccent = new THREE.MeshStandardMaterial({
+          color: cfg.accent,
+          emissive: cfg.accent,
+          emissiveIntensity: 0.12,
+          roughness: 0.5,
+          side: THREE.DoubleSide
+        });
+
+        const wingL = new THREE.Group();
+        const uL = new THREE.Mesh(upperWingGeo, wingMatMain);
+        const lL = new THREE.Mesh(lowerWingGeo, wingMatAccent);
+        wingL.add(uL, lL);
+        root.add(wingL);
+
+        const wingR = new THREE.Group();
+        const uR = new THREE.Mesh(upperWingGeo, wingMatMain);
+        const lR = new THREE.Mesh(lowerWingGeo, wingMatAccent);
+        wingR.scale.x = -1;
+        wingR.add(uR, lR);
+        root.add(wingR);
+
+        // Generous hit sphere for easy clicking
+        const hit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 8, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        root.add(hit);
+
+        root.scale.setScalar(cfg.scale);
+        scene.add(root);
+        registerInteractive(root, 'butterfly', 'Бабочка');
+
+        const bf = {
+          root,
+          wingL,
+          wingR,
+          centerX: cfg.cx,
+          centerZ: cfg.cz,
+          rx: cfg.rx,
+          rz: cfg.rz,
+          baseY: cfg.by,
+          speed: cfg.speed,
+          phase: cfg.phase,
+          flapSpeed: cfg.flapSpeed,
+          freqRatio: cfg.freqRatio,
+          prevPos: new THREE.Vector3(),
+          pos: new THREE.Vector3()
+        };
+        butterflies.push(bf);
+      }
+
+      [
+        { cx: -0.5, cz: 2.2, rx: 3.2, rz: 2.3, by: 1.55, speed: 0.42, phase: 0.2, flapSpeed: 13.5, freqRatio: 2, color: 0xff9436, accent: 0xffc857, scale: 1.08 },
+        { cx: 2.4, cz: 0.8, rx: 2.6, rz: 3.1, by: 1.85, speed: 0.36, phase: 2.1, flapSpeed: 12.2, freqRatio: 1.5, color: 0x5ab2ff, accent: 0x9bd7ff, scale: 1.02 },
+        { cx: -3.2, cz: 1.2, rx: 2.4, rz: 2.8, by: 2.20, speed: 0.39, phase: 4.0, flapSpeed: 14.0, freqRatio: 2, color: 0xffe45e, accent: 0xfff5a5, scale: 0.96 },
+        { cx: 1.2, cz: -2.0, rx: 3.4, rz: 2.1, by: 1.70, speed: 0.33, phase: 1.4, flapSpeed: 11.8, freqRatio: 2, color: 0xf48fb1, accent: 0xffd1e0, scale: 1.04 },
+        { cx: -1.8, cz: 3.6, rx: 2.1, rz: 1.8, by: 1.35, speed: 0.46, phase: 5.1, flapSpeed: 15.0, freqRatio: 1.5, color: 0xc8a2ff, accent: 0xeadcff, scale: 0.92 },
+        { cx: 4.0, cz: 2.6, rx: 2.3, rz: 2.0, by: 1.95, speed: 0.38, phase: 3.2, flapSpeed: 12.8, freqRatio: 2, color: 0xff7b54, accent: 0xffb26b, scale: 1.00 },
+        { cx: -4.4, cz: -1.6, rx: 2.7, rz: 2.4, by: 2.65, speed: 0.31, phase: 0.8, flapSpeed: 11.5, freqRatio: 1.5, color: 0x7ae582, accent: 0xd4ffb8, scale: 0.95 }
+      ].forEach(createButterfly);
+
+      // =========================================================================
+      // Dusk Fireflies (Magical Soft Golden Motes Fading In at Sunset/Dusk)
+      // =========================================================================
+      const fireflies = [];
+      const fireflyGroup = new THREE.Group();
+      scene.add(fireflyGroup);
+      for (let i = 0; i < 42; i++) {
+        const mat = new THREE.SpriteMaterial({
+          map: fireflyGlowTex,
+          color: 0xfff288,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(mat);
+        const fx = randRange(-11, 11);
+        const fz = randRange(-9, 9);
+        const fy = getGroundY(fx, fz) + randRange(0.45, 2.7);
+        sp.position.set(fx, fy, fz);
+        const sc = randRange(0.16, 0.32);
+        sp.scale.set(sc, sc, 1);
+        fireflyGroup.add(sp);
+        fireflies.push({
+          sprite: sp,
+          mat,
+          bx: fx,
+          by: fy,
+          bz: fz,
+          phase: rand() * Math.PI * 2,
+          speed: randRange(0.4, 0.95),
+          blinkSpeed: randRange(1.4, 3.1)
+        });
+      }
+
+      // =========================================================================
+      // Rabbits (3 Distinct Sizes: Big, Medium Shy, Small Baby Bunny)
+      // =========================================================================
+      const rabbits = [];
+
+      function buildRabbit(cfg) {
+        const root = new THREE.Group();
+        const bodyPivot = new THREE.Group();
+        root.add(bodyPivot);
+
+        const furMat = new THREE.MeshStandardMaterial({ color: cfg.furColor, roughness: 0.88, metalness: 0.0 });
+        const bellyMat = new THREE.MeshStandardMaterial({ color: cfg.bellyColor, roughness: 0.90, metalness: 0.0 });
+        const innerEarMat = new THREE.MeshStandardMaterial({ color: 0xf0b2b8, roughness: 0.78 });
+        const noseMat = new THREE.MeshStandardMaterial({ color: 0xe68491, roughness: 0.45 });
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.14, metalness: 0.1 });
+        const catchlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0xfaf7f0, roughness: 0.92 });
+        const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xdfd8ce });
+
+        // Hindquarters (plump rear)
+        const rear = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 16), furMat);
+        rear.position.set(0, 0.27, -0.14);
+        rear.scale.set(0.95, 0.94, 1.12);
+        rear.castShadow = true;
+        rear.receiveShadow = true;
+        bodyPivot.add(rear);
+
+        // Chest / torso
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), furMat);
+        chest.position.set(0, 0.30, 0.14);
+        chest.scale.set(0.90, 0.96, 1.05);
+        chest.castShadow = true;
+        chest.receiveShadow = true;
+        bodyPivot.add(chest);
+
+        // Soft lighter belly patch
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), bellyMat);
+        belly.position.set(0, 0.22, 0.03);
+        belly.scale.set(0.84, 0.72, 1.25);
+        bodyPivot.add(belly);
+
+        // Fluffy cotton tail
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(0, 0.24, -0.43);
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), tailMat);
+        tail.castShadow = true;
+        tailPivot.add(tail);
+        bodyPivot.add(tailPivot);
+
+        // Muscular hind legs + long feet (pivoted for dynamic jump kick!)
+        function createHindLeg(side) {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(side * 0.20, 0.21, -0.16);
+          const thigh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), furMat);
+          thigh.scale.set(0.75, 1.05, 1.25);
+          thigh.castShadow = true;
+          legPivot.add(thigh);
+
+          const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.17, 6, 8), bellyMat);
+          foot.rotation.x = Math.PI / 2;
+          foot.position.set(side * 0.02, -0.155, 0.11);
+          foot.castShadow = true;
+          legPivot.add(foot);
+          return legPivot;
+        }
+        const hindLegL = createHindLeg(-1);
+        const hindLegR = createHindLeg(1);
+        bodyPivot.add(hindLegL, hindLegR);
+
+        // Delicate front paws
+        function createFrontLeg(side) {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(side * 0.11, 0.22, 0.24);
+          const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.14, 6, 8), furMat);
+          arm.position.set(0, -0.10, 0.03);
+          arm.rotation.x = -0.16;
+          arm.castShadow = true;
+          legPivot.add(arm);
+
+          const paw = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), bellyMat);
+          paw.scale.set(0.95, 0.65, 1.25);
+          paw.position.set(0, -0.185, 0.065);
+          paw.castShadow = true;
+          legPivot.add(paw);
+          return legPivot;
+        }
+        const frontLegL = createFrontLeg(-1);
+        const frontLegR = createFrontLeg(1);
+        bodyPivot.add(frontLegL, frontLegR);
+
+        // Head Pivot (independent turning, nodding, curiosity tilts)
+        const headPivot = new THREE.Group();
+        headPivot.position.set(0, 0.45, 0.28);
+        bodyPivot.add(headPivot);
+
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.20, 18, 16), furMat);
+        cranium.scale.set(0.96, 0.94, 1.08);
+        cranium.castShadow = true;
+        cranium.receiveShadow = true;
+        headPivot.add(cranium);
+
+        // Chubby cheeks
+        [-1, 1].forEach((side) => {
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), bellyMat);
+          cheek.position.set(side * 0.095, -0.045, 0.115);
+          cheek.scale.set(1.0, 0.85, 0.95);
+          headPivot.add(cheek);
+        });
+
+        // Muzzle
+        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), bellyMat);
+        muzzle.position.set(0, -0.035, 0.165);
+        muzzle.scale.set(1.05, 0.82, 0.95);
+        headPivot.add(muzzle);
+
+        // Twitching Pink Nose + delicate whiskers
+        const nosePivot = new THREE.Group();
+        nosePivot.position.set(0, -0.015, 0.245);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.033, 10, 8), noseMat);
+        nose.scale.set(1.2, 0.82, 0.85);
+        nosePivot.add(nose);
+
+        [-1, 1].forEach((side) => {
+          for (let w = -1; w <= 1; w++) {
+            const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.002, 0.14, 4), whiskerMat);
+            wh.position.set(side * 0.09, -0.015 + w * 0.015, -0.02);
+            wh.rotation.z = Math.PI / 2 - side * (0.12 * w);
+            wh.rotation.y = side * 0.22;
+            nosePivot.add(wh);
+          }
+        });
+        headPivot.add(nosePivot);
+
+        // Expressive glossy eyes with specular catchlights
+        const eyeScale = cfg.isBaby ? 1.24 : 1.0;
+        [-1, 1].forEach((side) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036 * eyeScale, 10, 8), eyeMat);
+          eye.position.set(side * 0.125, 0.045, 0.125);
+          headPivot.add(eye);
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(0.011 * eyeScale, 6, 6), catchlightMat);
+          glint.position.set(side * 0.135, 0.058, 0.152);
+          headPivot.add(glint);
+        });
+
+        // Long Expressive Ears (independent left & right pivots!)
+        const earLen = cfg.isBaby ? 0.34 : 0.38;
+        function createEar(side) {
+          const earPivot = new THREE.Group();
+          earPivot.position.set(side * 0.075, 0.14, -0.02);
+
+          const outer = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, earLen, 6, 10), furMat);
+          outer.position.set(0, earLen * 0.52, 0);
+          outer.scale.set(0.95, 1.0, 0.56);
+          outer.castShadow = true;
+          earPivot.add(outer);
+
+          const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, earLen * 0.80, 5, 8), innerEarMat);
+          inner.position.set(0, earLen * 0.50, 0.018);
+          inner.scale.set(0.90, 1.0, 0.35);
+          earPivot.add(inner);
+
+          return earPivot;
+        }
+        const earL = createEar(-1);
+        const earR = createEar(1);
+        headPivot.add(earL, earR);
+
+        // Optional cute fur spot for the medium shy rabbit
+        if (cfg.spotColor) {
+          const spotMat = new THREE.MeshStandardMaterial({ color: cfg.spotColor, roughness: 0.88 });
+          const spot1 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), spotMat);
+          spot1.position.set(0.13, 0.33, -0.08);
+          spot1.scale.set(0.85, 0.78, 1.15);
+          bodyPivot.add(spot1);
+          const spot2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), spotMat);
+          spot2.position.set(-0.08, 0.08, 0.02);
+          headPivot.add(spot2);
+        }
+
+        // Invisible click envelope so even the small bunny is pleasant to click
+        const hit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.62, 10, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hit.position.set(0, 0.36, 0.04);
+        bodyPivot.add(hit);
+
+        root.scale.setScalar(cfg.scale);
+        const sy = getGroundY(cfg.startX, cfg.startZ);
+        root.position.set(cfg.startX, sy, cfg.startZ);
+        root.rotation.y = cfg.startYaw;
+        scene.add(root);
+
+        const rabbit = {
+          id: cfg.id,
+          label: cfg.label,
+          quoteType: cfg.quoteType,
+          isShy: !!cfg.isShy,
+          isBaby: !!cfg.isBaby,
+          scale: cfg.scale,
+          root,
+          bodyPivot,
+          headPivot,
+          nosePivot,
+          earL,
+          earR,
+          tailPivot,
+          hindLegL,
+          hindLegR,
+          frontLegL,
+          frontLegR,
+          homePos: new THREE.Vector3(cfg.startX, sy, cfg.startZ),
+          wanderRadius: cfg.wanderRadius,
+          // State machine: 'idle' | 'crouch' | 'airborne' | 'land' | 'startle' | 'flee_crouch' | 'flee_air' | 'hiding'
+          state: 'idle',
+          stateTime: 0,
+          idleDuration: cfg.initialDelay,
+          yaw: cfg.startYaw,
+          startYaw: cfg.startYaw,
+          targetYaw: cfg.startYaw,
+          hopStart: new THREE.Vector3(cfg.startX, sy, cfg.startZ),
+          hopEnd: new THREE.Vector3(cfg.startX, sy, cfg.startZ),
+          hopHeight: 0.7,
+          hopDuration: 0.55,
+          fleeQueue: [],
+          fleeReturning: false,
+          hideDuration: 7.0,
+          // Expressive micro-animations
+          headYaw: 0,
+          headGoalYaw: 0,
+          headTilt: 0,
+          headGoalTilt: 0,
+          headPitch: 0,
+          headGoalPitch: 0,
+          headTimer: randRange(1.0, 2.8),
+          earOffsetL: 0,
+          earOffsetR: 0,
+          earGoalL: 0,
+          earGoalR: 0,
+          earTimer: randRange(0.6, 2.0),
+          noseBurstTimer: randRange(0.8, 2.4),
+          noseBurstActive: 0,
+          alertBoost: 0
+        };
+
+        registerInteractive(root, cfg.quoteType, cfg.label, () => {
+          if (rabbit.isShy) {
+            triggerShyFlee(rabbit);
+          } else {
+            // Happy perk-up / little joyous hop for friendly rabbits
+            rabbit.alertBoost = 1.0;
+            if (rabbit.state === 'idle') {
+              rabbit.idleDuration = Math.min(rabbit.stateTime + 0.12, rabbit.idleDuration);
+            }
+          }
+        });
+
+        rabbits.push(rabbit);
+        return rabbit;
+      }
+
+      // Build our 3 distinct rabbits: Large, Medium (Shy), Small Baby Bunny
+      const bigRabbit = buildRabbit({
+        id: 'big',
+        label: 'Большой заяц',
+        quoteType: 'rabbit_big',
+        furColor: 0xb78b64,
+        bellyColor: 0xe9dbc7,
+        scale: 1.24,
+        startX: -2.1,
+        startZ: 1.5,
+        startYaw: 0.55,
+        wanderRadius: 3.4,
+        initialDelay: 2.4
+      });
+
+      const shyRabbit = buildRabbit({
+        id: 'shy',
+        label: 'Пугливый заяц (нажмите!)',
+        quoteType: 'rabbit_shy',
+        furColor: 0xeae5dc,
+        bellyColor: 0xfbf9f5,
+        spotColor: 0x9c8e82,
+        scale: 0.96,
+        startX: 1.9,
+        startZ: 1.2,
+        startYaw: -0.45,
+        wanderRadius: 3.0,
+        initialDelay: 3.5,
+        isShy: true
+      });
+
+      const babyRabbit = buildRabbit({
+        id: 'baby',
+        label: 'Маленький зайчонок',
+        quoteType: 'rabbit_baby',
+        furColor: 0xd9b382,
+        bellyColor: 0xf6ebd9,
+        scale: 0.65,
+        startX: -0.2,
+        startZ: 3.7,
+        startYaw: 0.15,
+        wanderRadius: 2.8,
+        initialDelay: 1.6,
+        isBaby: true
+      });
+
+      // =========================================================================
+      // Rabbit Hop Planning & Shy Rabbit Multi-Hop Escape into the Bushes
+      // =========================================================================
+      function shortestAngleDiff(from, to) {
+        let d = (to - from) % (Math.PI * 2);
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      }
+
+      function pickNextWanderTarget(rabbit) {
+        const cur = rabbit.root.position;
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const stepDist = (rabbit.isBaby ? randRange(0.95, 1.65) : randRange(1.25, 2.25)) * Math.sqrt(rabbit.scale);
+          // Slight pull back toward home area so rabbits stay framed nicely in the meadow
+          const toHomeX = rabbit.homePos.x - cur.x;
+          const toHomeZ = rabbit.homePos.z - cur.z;
+          const distHome = Math.hypot(toHomeX, toHomeZ);
+          let ang;
+          if (distHome > rabbit.wanderRadius) {
+            ang = Math.atan2(toHomeX, toHomeZ) + randRange(-0.7, 0.7);
+          } else {
+            ang = rabbit.yaw + randRange(-1.7, 1.7);
+          }
+          const nx = cur.x + Math.sin(ang) * stepDist;
+          const nz = cur.z + Math.cos(ang) * stepDist;
+          if (Math.hypot(nx, nz) > 7.8) continue;
+          if (isInsideObstacle(nx, nz, 0.65 * rabbit.scale)) continue;
+
+          // Keep comfortable spacing from other rabbits
+          let tooClose = false;
+          for (let j = 0; j < rabbits.length; j++) {
+            const other = rabbits[j];
+            if (other === rabbit || other.state === 'hiding') continue;
+            if (Math.hypot(nx - other.root.position.x, nz - other.root.position.z) < 1.35) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+          return new THREE.Vector3(nx, getGroundY(nx, nz), nz);
+        }
+        return rabbit.homePos.clone();
+      }
+
+      function planMultiHopPath(startPos, endPos, hopCount, curveBend) {
+        const pts = [];
+        const dx = endPos.x - startPos.x;
+        const dz = endPos.z - startPos.z;
+        const len = Math.max(0.01, Math.hypot(dx, dz));
+        const perpX = -dz / len;
+        const perpZ = dx / len;
+        for (let i = 1; i <= hopCount; i++) {
+          const t = i / hopCount;
+          const arc = Math.sin(t * Math.PI) * curveBend;
+          const px = startPos.x + dx * t + perpX * arc;
+          const pz = startPos.z + dz * t + perpZ * arc;
+          pts.push(new THREE.Vector3(px, getGroundY(px, pz), pz));
+        }
+        return pts;
+      }
+
+      function triggerShyFlee(rabbit) {
+        if (rabbit.state === 'hiding' || rabbit.state === 'flee_air' || rabbit.state === 'flee_crouch' || rabbit.state === 'startle') {
+          return;
+        }
+        const cur = rabbit.root.position.clone();
+        const bushTarget = refugeBush.pos.clone();
+        const dist = Math.hypot(bushTarget.x - cur.x, bushTarget.z - cur.z);
+        const hops = Math.max(3, Math.min(5, Math.round(dist / 1.35)));
+        rabbit.fleeQueue = planMultiHopPath(cur, bushTarget, hops, 0.55);
+        rabbit.fleeReturning = false;
+        rabbit.state = 'startle';
+        rabbit.stateTime = 0;
+        rabbit.startYaw = rabbit.yaw;
+        const firstWp = rabbit.fleeQueue[0];
+        rabbit.targetYaw = Math.atan2(firstWp.x - cur.x, firstWp.z - cur.z);
+        rabbit.alertBoost = 1.6;
+      }
+
+      function updateRabbit(r, dt, elapsed) {
+        r.stateTime += dt;
+        r.alertBoost = Math.max(0, r.alertBoost - dt * 0.75);
+
+        // ---------------------------------------------------------------------
+        // Expressive micro-animations (ears, twitching nose, curious head turns)
+        // ---------------------------------------------------------------------
+        r.noseBurstTimer -= dt;
+        if (r.noseBurstTimer <= 0) {
+          r.noseBurstActive = randRange(0.45, 1.15);
+          r.noseBurstTimer = randRange(1.2, 3.2);
+        }
+        if (r.noseBurstActive > 0) {
+          r.noseBurstActive -= dt;
+          const tw = Math.sin(elapsed * 34.0 + r.scale * 10.0);
+          r.nosePivot.position.y = -0.015 + tw * 0.010;
+          r.nosePivot.scale.set(1.0 + tw * 0.08, 1.0 - tw * 0.07, 1.0);
+        } else {
+          r.nosePivot.position.y += (-0.015 - r.nosePivot.position.y) * Math.min(1, dt * 12);
+          r.nosePivot.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 12));
+        }
+
+        r.earTimer -= dt;
+        if (r.earTimer <= 0) {
+          r.earGoalL = randRange(-0.22, 0.28);
+          r.earGoalR = randRange(-0.22, 0.28);
+          r.earTimer = randRange(0.55, 2.2);
+        }
+        const earEase = 1 - Math.exp(-8.0 * dt);
+        r.earOffsetL += (r.earGoalL - r.earOffsetL) * earEase;
+        r.earOffsetR += (r.earGoalR - r.earOffsetR) * earEase;
+
+        if (r.state === 'idle') {
+          r.headTimer -= dt;
+          if (r.headTimer <= 0) {
+            r.headGoalYaw = randRange(-0.62, 0.62);
+            r.headGoalTilt = randRange(-0.16, 0.16);
+            r.headGoalPitch = randRange(-0.14, 0.18);
+            r.headTimer = randRange(1.1, 2.9);
+          }
+        } else {
+          r.headGoalYaw = 0;
+          r.headGoalTilt = 0;
+          r.headGoalPitch = r.state === 'startle' ? -0.18 : 0;
+        }
+        const headEase = 1 - Math.exp(-6.5 * dt);
+        r.headYaw += (r.headGoalYaw - r.headYaw) * headEase;
+        r.headTilt += (r.headGoalTilt - r.headTilt) * headEase;
+        r.headPitch += (r.headGoalPitch - r.headPitch) * headEase;
+
+        r.headPivot.rotation.set(r.headPitch, r.headYaw, r.headTilt);
+
+        // Default limb/body pose targets
+        let bodyScaleX = 1, bodyScaleY = 1, bodyScaleZ = 1;
+        let bodyPitch = 0;
+        let bodyYOffset = 0;
+        let earBack = -0.16 + r.alertBoost * 0.16;
+        let hindRotX = 0;
+        let frontRotX = 0;
+
+        // ---------------------------------------------------------------------
+        // State Machine
+        // ---------------------------------------------------------------------
+        if (r.state === 'idle') {
+          // Gentle breathing
+          const breath = Math.sin(elapsed * 3.0 + r.scale * 4.0) * 0.022;
+          bodyScaleY = 1.0 + breath;
+          bodyScaleX = 1.0 - breath * 0.5;
+          bodyScaleZ = 1.0 - breath * 0.5;
+          r.tailPivot.rotation.x = Math.sin(elapsed * 2.5) * 0.08;
+
+          if (r.stateTime >= r.idleDuration) {
+            const target = pickNextWanderTarget(r);
+            r.hopStart.copy(r.root.position);
+            r.hopEnd.copy(target);
+            r.startYaw = r.yaw;
+            r.targetYaw = Math.atan2(target.x - r.hopStart.x, target.z - r.hopStart.z);
+            const dist = Math.hypot(target.x - r.hopStart.x, target.z - r.hopStart.z);
+            r.hopHeight = (r.isBaby ? 0.55 : 0.65) + dist * 0.19;
+            r.hopDuration = Math.max(0.42, Math.min(0.68, 0.34 + dist * 0.14));
+            r.state = 'crouch';
+            r.stateTime = 0;
+          }
+        } else if (r.state === 'crouch') {
+          const dur = 0.22;
+          const u = Math.min(1, r.stateTime / dur);
+          const ease = Math.sin(u * Math.PI * 0.5);
+          r.yaw = r.startYaw + shortestAngleDiff(r.startYaw, r.targetYaw) * ease;
+          bodyScaleY = 1.0 - 0.18 * ease;
+          bodyScaleX = 1.0 + 0.10 * ease;
+          bodyScaleZ = 1.0 + 0.10 * ease;
+          bodyPitch = 0.12 * ease;
+          earBack = -0.35 * ease - 0.16;
+          hindRotX = -0.25 * ease;
+
+          if (u >= 1) {
+            r.state = 'airborne';
+            r.stateTime = 0;
+          }
+        } else if (r.state === 'airborne') {
+          const u = Math.min(1, r.stateTime / r.hopDuration);
+          const x = THREE.MathUtils.lerp(r.hopStart.x, r.hopEnd.x, u);
+          const z = THREE.MathUtils.lerp(r.hopStart.z, r.hopEnd.z, u);
+          const ground = getGroundY(x, z);
+          const arc = 4.0 * r.hopHeight * u * (1.0 - u);
+          r.root.position.set(x, ground + arc, z);
+
+          // Natural pitch: nose up on ascent, level at apex, nose down before soft landing
+          bodyPitch = THREE.MathUtils.lerp(-0.42, 0.30, u);
+          // Subtle stretch on launch/descent
+          const stretch = Math.sin(u * Math.PI) * 0.10;
+          bodyScaleY = 1.0 + stretch * 0.8;
+          bodyScaleZ = 1.0 + stretch * 1.1;
+          bodyScaleX = 1.0 - stretch * 0.55;
+
+          // Hind legs kick back on takeoff, tuck forward before landing
+          hindRotX = u < 0.45
+            ? THREE.MathUtils.lerp(0.85, 0.25, u / 0.45)
+            : THREE.MathUtils.lerp(0.25, -0.58, (u - 0.45) / 0.55);
+          // Front paws tuck in mid-air, reach forward to cushion touchdown
+          frontRotX = u < 0.55
+            ? Math.sin(u * Math.PI) * 0.65
+            : THREE.MathUtils.lerp(0.45, -0.52, (u - 0.55) / 0.45);
+          earBack = -0.45 - Math.sin(u * Math.PI) * 0.25;
+          r.tailPivot.rotation.x = 0.35 * Math.sin(u * Math.PI);
+
+          if (u >= 1) {
+            r.root.position.set(r.hopEnd.x, getGroundY(r.hopEnd.x, r.hopEnd.z), r.hopEnd.z);
+            r.state = 'land';
+            r.stateTime = 0;
+          }
+        } else if (r.state === 'land') {
+          // Soft damped elastic landing cushion
+          const dur = 0.26;
+          const u = Math.min(1, r.stateTime / dur);
+          const squash = Math.sin(u * Math.PI) * Math.exp(-u * 1.6);
+          bodyScaleY = 1.0 - 0.17 * squash;
+          bodyScaleX = 1.0 + 0.10 * squash;
+          bodyScaleZ = 1.0 + 0.09 * squash;
+          bodyPitch = 0.14 * (1 - u);
+          earBack = -0.10 + 0.24 * squash; // gentle ear flop forward from momentum!
+
+          if (u >= 1) {
+            r.state = 'idle';
+            r.stateTime = 0;
+            r.idleDuration = r.isBaby ? randRange(1.5, 3.3) : randRange(2.4, 5.2);
+          }
+        } else if (r.state === 'startle') {
+          // Quick alarmed pop + ears straight up + spin toward refuge bush
+          const dur = 0.27;
+          const u = Math.min(1, r.stateTime / dur);
+          const pop = Math.sin(u * Math.PI) * 0.42;
+          r.root.position.y = getGroundY(r.root.position.x, r.root.position.z) + pop;
+          r.yaw = r.startYaw + shortestAngleDiff(r.startYaw, r.targetYaw) * Math.min(1, u * 1.35);
+          bodyScaleY = 1.0 + Math.sin(u * Math.PI) * 0.16;
+          bodyScaleX = 1.0 - Math.sin(u * Math.PI) * 0.08;
+          earBack = 0.22; // ears perked straight upright!
+          if (u >= 1) {
+            r.root.position.y = getGroundY(r.root.position.x, r.root.position.z);
+            r.state = 'flee_crouch';
+            r.stateTime = 0;
+          }
+        } else if (r.state === 'flee_crouch') {
+          const dur = 0.085;
+          const u = Math.min(1, r.stateTime / dur);
+          if (r.fleeQueue.length === 0) {
+            if (!r.fleeReturning) {
+              // Arrived inside the refuge bush! Trigger rustle & hide safely
+              r.state = 'hiding';
+              r.stateTime = 0;
+              r.hideDuration = 7.2;
+              r.root.visible = false;
+              refugeBush.rustleAmp = 1.25;
+              spawnBushLeaves(refugeBush.pos);
+            } else {
+              // Returned safely to the sunlit clearing
+              r.state = 'land';
+              r.stateTime = 0;
+            }
+          } else {
+            const nextPt = r.fleeQueue[0];
+            r.startYaw = r.yaw;
+            r.targetYaw = Math.atan2(nextPt.x - r.root.position.x, nextPt.z - r.root.position.z);
+            r.yaw = r.startYaw + shortestAngleDiff(r.startYaw, r.targetYaw) * u;
+            bodyScaleY = 1.0 - 0.19 * u;
+            bodyScaleZ = 1.0 + 0.12 * u;
+            earBack = -0.52;
+            if (u >= 1) {
+              r.hopStart.copy(r.root.position);
+              r.hopEnd.copy(r.fleeQueue.shift());
+              const dist = Math.hypot(r.hopEnd.x - r.hopStart.x, r.hopEnd.z - r.hopStart.z);
+              r.hopHeight = r.fleeReturning ? (0.55 + dist * 0.15) : (0.72 + dist * 0.20);
+              r.hopDuration = r.fleeReturning ? Math.max(0.38, 0.28 + dist * 0.12) : Math.max(0.28, 0.20 + dist * 0.09);
+              r.state = 'flee_air';
+              r.stateTime = 0;
+            }
+          }
+        } else if (r.state === 'flee_air') {
+          const u = Math.min(1, r.stateTime / r.hopDuration);
+          const x = THREE.MathUtils.lerp(r.hopStart.x, r.hopEnd.x, u);
+          const z = THREE.MathUtils.lerp(r.hopStart.z, r.hopEnd.z, u);
+          const ground = getGroundY(x, z);
+          const arc = 4.0 * r.hopHeight * u * (1.0 - u);
+          r.root.position.set(x, ground + arc, z);
+
+          bodyPitch = THREE.MathUtils.lerp(-0.48, 0.34, u);
+          const stretch = Math.sin(u * Math.PI) * 0.14;
+          bodyScaleY = 1.0 + stretch * 0.7;
+          bodyScaleZ = 1.0 + stretch * 1.3;
+          bodyScaleX = 1.0 - stretch * 0.6;
+          hindRotX = u < 0.48 ? 0.95 : -0.62;
+          frontRotX = u < 0.5 ? 0.7 : -0.58;
+          earBack = -0.68;
+
+          if (u >= 1) {
+            r.root.position.set(r.hopEnd.x, getGroundY(r.hopEnd.x, r.hopEnd.z), r.hopEnd.z);
+            r.state = 'flee_crouch';
+            r.stateTime = 0;
+          }
+        } else if (r.state === 'hiding') {
+          // Occasional cute rustle inside the bush while hiding
+          if (Math.floor((r.stateTime - dt) * 0.5) < Math.floor(r.stateTime * 0.5)) {
+            refugeBush.rustleAmp = Math.max(refugeBush.rustleAmp, 0.42);
+          }
+          if (r.stateTime >= r.hideDuration) {
+            // Cautiously emerge and hop back into the clearing
+            r.root.visible = true;
+            refugeBush.rustleAmp = 0.85;
+            r.fleeReturning = true;
+            const emergeTarget = r.homePos.clone();
+            emergeTarget.x += randRange(-0.9, 0.9);
+            emergeTarget.z += randRange(-0.8, 0.8);
+            emergeTarget.y = getGroundY(emergeTarget.x, emergeTarget.z);
+            r.fleeQueue = planMultiHopPath(refugeBush.pos, emergeTarget, 3, -0.45);
+            r.state = 'flee_crouch';
+            r.stateTime = 0;
+          }
+        }
+
+        // Apply transforms
+        r.root.rotation.y = r.yaw;
+        r.bodyPivot.position.y = bodyYOffset;
+        r.bodyPivot.rotation.x = bodyPitch;
+        r.bodyPivot.scale.set(bodyScaleX, bodyScaleY, bodyScaleZ);
+
+        r.hindLegL.rotation.x = hindRotX;
+        r.hindLegR.rotation.x = hindRotX;
+        r.frontLegL.rotation.x = frontRotX;
+        r.frontLegR.rotation.x = frontRotX;
+
+        // Independent organic ear motion
+        const earFlutter = Math.sin(elapsed * 2.2 + r.scale * 5.0) * 0.05;
+        r.earL.rotation.set(earBack + r.earOffsetL * 0.5, -0.15 + r.earOffsetL * 0.45, 0.19 + earFlutter + r.earOffsetL * 0.3);
+        r.earR.rotation.set(earBack + r.earOffsetR * 0.5, 0.15 - r.earOffsetR * 0.45, -0.19 - earFlutter - r.earOffsetR * 0.3);
+      }
+
+      // Tiny leaf particle burst when the scared rabbit dives into the refuge bush!
+      const burstLeaves = [];
+      const burstLeafGeo = new THREE.PlaneGeometry(0.14, 0.09);
+      const burstLeafMat = new THREE.MeshStandardMaterial({ color: 0x5ca642, side: THREE.DoubleSide, roughness: 0.8 });
+      function spawnBushLeaves(origin) {
+        for (let i = 0; i < 10; i++) {
+          const m = new THREE.Mesh(burstLeafGeo, burstLeafMat);
+          m.position.set(origin.x + randRange(-0.5, 0.5), origin.y + randRange(0.6, 1.3), origin.z + randRange(-0.5, 0.5));
+          m.rotation.set(rand() * 6, rand() * 6, rand() * 6);
+          scene.add(m);
+          burstLeaves.push({
+            mesh: m,
+            vx: randRange(-1.4, 1.4),
+            vy: randRange(1.4, 2.7),
+            vz: randRange(-1.4, 1.4),
+            life: 1.5,
+            maxLife: 1.5
+          });
+        }
+      }
+
+      // =========================================================================
+      // Time-of-Day Interpolation (Day -> Sunset -> Dusk)
+      // =========================================================================
+      const TIME_STOPS = [
+        {
+          // 0.00: Bright Sunny Day
+          t: 0.0,
+          elev: 54, azim: 36,
+          zenith: new THREE.Color(0x2d7bd6),
+          mid: new THREE.Color(0x83c5f8),
+          horizon: new THREE.Color(0xdcf1ff),
+          sunGlow: new THREE.Color(0xfff5d4),
+          sunOrb: new THREE.Color(0xfffbe8),
+          sunLight: new THREE.Color(0xfff7e5),
+          sunIntensity: 1.78,
+          hemiSky: new THREE.Color(0x96d2ff),
+          hemiGround: new THREE.Color(0x4a7033),
+          hemiIntensity: 0.85,
+          fog: new THREE.Color(0xc5e6fa),
+          fogDensity: 0.0125,
+          cloudCol: new THREE.Color(0xffffff),
+          cloudEmissive: new THREE.Color(0xeef6ff),
+          cloudEmissiveInt: 0.14,
+          starOp: 0.0,
+          moonOp: 0.0,
+          fireflyOp: 0.0,
+          exposure: 1.06
+        },
+        {
+          // 0.34: Warm Golden Afternoon
+          t: 0.34,
+          elev: 28, azim: 74,
+          zenith: new THREE.Color(0x3a6fb8),
+          mid: new THREE.Color(0x92bee3),
+          horizon: new THREE.Color(0xfce0b8),
+          sunGlow: new THREE.Color(0xffd78a),
+          sunOrb: new THREE.Color(0xfff0c2),
+          sunLight: new THREE.Color(0xffdfa6),
+          sunIntensity: 1.65,
+          hemiSky: new THREE.Color(0xa9c8e8),
+          hemiGround: new THREE.Color(0x5b6930),
+          hemiIntensity: 0.78,
+          fog: new THREE.Color(0xe6d4bc),
+          fogDensity: 0.014,
+          cloudCol: new THREE.Color(0xfff3e0),
+          cloudEmissive: new THREE.Color(0xffcb8c),
+          cloudEmissiveInt: 0.22,
+          starOp: 0.0,
+          moonOp: 0.0,
+          fireflyOp: 0.0,
+          exposure: 1.05
+        },
+        {
+          // 0.56: Radiant Sunset
+          t: 0.56,
+          elev: 9.5, azim: 104,
+          zenith: new THREE.Color(0x2d3568),
+          mid: new THREE.Color(0xc9626c),
+          horizon: new THREE.Color(0xffa452),
+          sunGlow: new THREE.Color(0xff8e3c),
+          sunOrb: new THREE.Color(0xffb45c),
+          sunLight: new THREE.Color(0xff893d),
+          sunIntensity: 1.48,
+          hemiSky: new THREE.Color(0xd6847c),
+          hemiGround: new THREE.Color(0x4b4228),
+          hemiIntensity: 0.64,
+          fog: new THREE.Color(0xd98a6c),
+          fogDensity: 0.0165,
+          cloudCol: new THREE.Color(0xffb58a),
+          cloudEmissive: new THREE.Color(0xff7847),
+          cloudEmissiveInt: 0.38,
+          starOp: 0.06,
+          moonOp: 0.08,
+          fireflyOp: 0.15,
+          exposure: 1.02
+        },
+        {
+          // 0.78: Rose-Violet Afterglow
+          t: 0.78,
+          elev: -0.8, azim: 120,
+          zenith: new THREE.Color(0x161d42),
+          mid: new THREE.Color(0x4f3b6e),
+          horizon: new THREE.Color(0xc96c6b),
+          sunGlow: new THREE.Color(0xe6715c),
+          sunOrb: new THREE.Color(0xff7848),
+          sunLight: new THREE.Color(0xb87da8),
+          sunIntensity: 0.52,
+          hemiSky: new THREE.Color(0x6c659c),
+          hemiGround: new THREE.Color(0x283226),
+          hemiIntensity: 0.52,
+          fog: new THREE.Color(0x56466d),
+          fogDensity: 0.0185,
+          cloudCol: new THREE.Color(0x8d6e8f),
+          cloudEmissive: new THREE.Color(0x7c455d),
+          cloudEmissiveInt: 0.25,
+          starOp: 0.45,
+          moonOp: 0.55,
+          fireflyOp: 0.65,
+          exposure: 0.96
+        },
+        {
+          // 1.00: Peaceful Starry Dusk (Сумерки)
+          t: 1.0,
+          elev: -7.0, azim: 132,
+          zenith: new THREE.Color(0x0a1029),
+          mid: new THREE.Color(0x1b244e),
+          horizon: new THREE.Color(0x463963),
+          sunGlow: new THREE.Color(0x734a78),
+          sunOrb: new THREE.Color(0xaa5555),
+          sunLight: new THREE.Color(0x7c9ae0), // gentle twilight moonlight fill
+          sunIntensity: 0.46,
+          hemiSky: new THREE.Color(0x455a96),
+          hemiGround: new THREE.Color(0x18251e),
+          hemiIntensity: 0.46,
+          fog: new THREE.Color(0x20274a),
+          fogDensity: 0.020,
+          cloudCol: new THREE.Color(0x3a436e),
+          cloudEmissive: new THREE.Color(0x222a4d),
+          cloudEmissiveInt: 0.16,
+          starOp: 0.96,
+          moonOp: 0.95,
+          fireflyOp: 1.0,
+          exposure: 0.94
+        }
+      ];
+
+      let currentTimeNorm = 0.10;
+      let targetTimeNorm = 0.10;
+      let fireflyOpacityGlobal = 0.0;
+
+      const timeSlider = document.getElementById('time-slider');
+      const timeIconEl = document.getElementById('time-icon');
+      const timePhaseEl = document.getElementById('time-phase-name');
+      const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+
+      function updateTimeUI(t) {
+        if (t < 0.36) {
+          timeIconEl.textContent = '☀️';
+          timePhaseEl.textContent = t < 0.22 ? 'Ясный день' : 'Тёплый полдень';
+        } else if (t < 0.72) {
+          timeIconEl.textContent = '🌅';
+          timePhaseEl.textContent = t < 0.50 ? 'Золотой вечер' : 'Солнечный закат';
+        } else {
+          timeIconEl.textContent = '🌙';
+          timePhaseEl.textContent = t < 0.88 ? 'Тихие сумерки' : 'Звёздные сумерки';
+        }
+
+        document.body.classList.toggle('theme-dusk', t >= 0.70);
+
+        const activePreset = t < 0.35 ? '0' : (t < 0.75 ? '55' : '100');
+        presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.time === activePreset));
+      }
+
+      const _cA = new THREE.Color();
+      function applyTimeOfDay(t) {
+        t = THREE.MathUtils.clamp(t, 0, 1);
+        let a = TIME_STOPS[0];
+        let b = TIME_STOPS[TIME_STOPS.length - 1];
+        for (let i = 0; i < TIME_STOPS.length - 1; i++) {
+          if (t >= TIME_STOPS[i].t && t <= TIME_STOPS[i + 1].t) {
+            a = TIME_STOPS[i];
+            b = TIME_STOPS[i + 1];
+            break;
+          }
+        }
+        const span = Math.max(0.0001, b.t - a.t);
+        const f = THREE.MathUtils.smoothstep((t - a.t) / span, 0, 1);
+
+        // Sun orbital position
+        const elevRad = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(a.elev, b.elev, f));
+        const azimRad = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(a.azim, b.azim, f));
+        const sunDir = new THREE.Vector3(
+          Math.cos(elevRad) * Math.sin(azimRad),
+          Math.sin(elevRad),
+          -Math.cos(elevRad) * Math.cos(azimRad)
+        ).normalize();
+
+        sunGroup.position.copy(sunDir).multiplyScalar(115);
+        sunGroup.visible = elevRad > -0.10;
+
+        // Rising moon on opposite eastern sky at dusk
+        const moonElev = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(-10, 34, THREE.MathUtils.smoothstep(t, 0.58, 1.0)));
+        const moonAzim = THREE.MathUtils.degToRad(-52);
+        const moonDir = new THREE.Vector3(
+          Math.cos(moonElev) * Math.sin(moonAzim),
+          Math.sin(moonElev),
+          -Math.cos(moonElev) * Math.cos(moonAzim)
+        ).normalize();
+        moonGroup.position.copy(moonDir).multiplyScalar(120);
+        const moonOp = THREE.MathUtils.lerp(a.moonOp, b.moonOp, f);
+        moonMat.opacity = moonOp;
+        moonHaloMat.opacity = moonOp * 0.45;
+        moonGroup.visible = moonOp > 0.02;
+
+        // Directional light follows sun while above horizon, smoothly hands over to soft twilight moonlight
+        const lightDir = t < 0.80 ? sunDir.clone() : sunDir.clone().lerp(moonDir, (t - 0.80) / 0.20).normalize();
+        lightDir.y = Math.max(lightDir.y, 0.14); // keep crisp ground shadows even at very low sunset
+        sunLight.position.copy(lightDir).multiplyScalar(32);
+
+        sunLight.color.copy(a.sunLight).lerp(b.sunLight, f);
+        sunLight.intensity = THREE.MathUtils.lerp(a.sunIntensity, b.sunIntensity, f);
+
+        hemiLight.color.copy(a.hemiSky).lerp(b.hemiSky, f);
+        hemiLight.groundColor.copy(a.hemiGround).lerp(b.hemiGround, f);
+        hemiLight.intensity = THREE.MathUtils.lerp(a.hemiIntensity, b.hemiIntensity, f);
+
+        bounceLight.color.copy(a.horizon).lerp(b.horizon, f);
+        bounceLight.intensity = THREE.MathUtils.lerp(0.26, 0.12, t);
+
+        // Sky dome uniforms
+        skyUniforms.uZenithColor.value.copy(a.zenith).lerp(b.zenith, f);
+        skyUniforms.uMidColor.value.copy(a.mid).lerp(b.mid, f);
+        skyUniforms.uHorizonColor.value.copy(a.horizon).lerp(b.horizon, f);
+        skyUniforms.uSunGlowColor.value.copy(a.sunGlow).lerp(b.sunGlow, f);
+        skyUniforms.uSunDir.value.copy(sunDir);
+        skyUniforms.uStarOpacity.value = THREE.MathUtils.lerp(a.starOp, b.starOp, f);
+
+        sunOrbMat.color.copy(a.sunOrb).lerp(b.sunOrb, f);
+        sunHaloMat.color.copy(a.sunGlow).lerp(b.sunGlow, f);
+        sunHaloMat.opacity = THREE.MathUtils.clamp((sunDir.y + 0.08) * 3.5, 0, 0.90);
+
+        // Fog & Clouds
+        _cA.copy(a.fog).lerp(b.fog, f);
+        scene.fog.color.copy(_cA);
+        scene.fog.density = THREE.MathUtils.lerp(a.fogDensity, b.fogDensity, f);
+
+        cloudMat.color.copy(a.cloudCol).lerp(b.cloudCol, f);
+        cloudMat.emissive.copy(a.cloudEmissive).lerp(b.cloudEmissive, f);
+        cloudMat.emissiveIntensity = THREE.MathUtils.lerp(a.cloudEmissiveInt, b.cloudEmissiveInt, f);
+
+        // Synchronize grass shader with current sky, sun, and fog
+        grassUniforms.uSunDir.value.copy(lightDir);
+        grassUniforms.uSunColor.value.copy(sunLight.color);
+        grassUniforms.uSkyColor.value.copy(hemiLight.color);
+        grassUniforms.uGroundColor.value.copy(hemiLight.groundColor);
+        grassUniforms.uFogColor.value.copy(_cA);
+        grassUniforms.uFogDensity.value = scene.fog.density;
+        grassUniforms.uSunIntensity.value = sunLight.intensity * 0.85;
+        grassUniforms.uAmbientIntensity.value = hemiLight.intensity * 1.05;
+
+        fireflyOpacityGlobal = THREE.MathUtils.lerp(a.fireflyOp, b.fireflyOp, f);
+        renderer.toneMappingExposure = THREE.MathUtils.lerp(a.exposure, b.exposure, f);
+        updateTimeUI(t);
+      }
+
+      timeSlider.addEventListener('input', () => {
+        targetTimeNorm = parseFloat(timeSlider.value) / 100;
+      });
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = parseFloat(btn.dataset.time);
+          timeSlider.value = val;
+          targetTimeNorm = val / 100;
+        });
+      });
+      applyTimeOfDay(currentTimeNorm);
+
+      // =========================================================================
+      // Raycasting: Hover Feedback & Object Clicks
+      // =========================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNdc = new THREE.Vector2();
+      const hoverBadgeEl = document.getElementById('hover-badge');
+
+      function findInteractiveAncestor(obj) {
+        let cur = obj;
+        while (cur) {
+          if (cur.userData && cur.userData.interactive) return cur;
+          cur = cur.parent;
+        }
+        return null;
+      }
+
+      function pickAtClientPos(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(interactiveRoots, true);
+        // Prefer specific objects (rabbits, flowers, tree, butterflies, sun, etc.) over the ground mesh
+        let fallbackMeadow = null;
+        for (let i = 0; i < hits.length; i++) {
+          const root = findInteractiveAncestor(hits[i].object);
+          if (!root || !root.visible) continue;
+          if (root.userData.interactive.type === 'meadow') {
+            if (!fallbackMeadow) fallbackMeadow = root;
+            continue;
+          }
+          return root;
+        }
+        return fallbackMeadow;
+      }
+
+      function handleSceneClick(clientX, clientY) {
+        const hitRoot = pickAtClientPos(clientX, clientY);
+        if (!hitRoot) return;
+        const info = hitRoot.userData.interactive;
+        if (info.onClickExtra) info.onClickExtra();
+
+        if (info.type === 'rabbit_shy') {
+          showQuote('rabbit_shy', '🐾 Пугливый заяц испугался и скрылся прыжками в ягодных кустах!');
+        } else if (info.type === 'bush' && hitRoot === refugeBush.group && shyRabbit.state === 'hiding') {
+          showQuote('bush', '🌿 Заяц скоро осмелеет и выглянет обратно на поляну.', QUOTES.bush.hidingItem);
+        } else {
+          showQuote(info.type);
+        }
+      }
+
+      // Pointer Events for Orbit + Click + Hover
+      const canvas = renderer.domElement;
+      const activeTouches = new Map();
+
+      canvas.addEventListener('pointerdown', (e) => {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size === 1) {
+          orbit.isDragging = true;
+          orbit.activePointerId = e.pointerId;
+          orbit.dragMoved = 0;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+        } else if (activeTouches.size === 2) {
+          const pts = Array.from(activeTouches.values());
+          orbit.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          orbit.dragMoved = 999; // pinch is never a click
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (activeTouches.has(e.pointerId)) {
+          activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        if (activeTouches.size === 2) {
+          const pts = Array.from(activeTouches.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (orbit.pinchDist > 0) {
+            const delta = orbit.pinchDist - dist;
+            orbit.goalRadius = THREE.MathUtils.clamp(orbit.goalRadius + delta * 0.035, orbit.minRadius, orbit.maxRadius);
+          }
+          orbit.pinchDist = dist;
+          hoverBadgeEl.classList.remove('visible');
+          return;
+        }
+
+        if (orbit.isDragging && e.pointerId === orbit.activePointerId) {
+          const dx = e.clientX - orbit.lastX;
+          const dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          orbit.dragMoved += Math.hypot(dx, dy);
+          orbit.goalTheta -= dx * 0.0055;
+          orbit.goalPhi = THREE.MathUtils.clamp(orbit.goalPhi - dy * 0.0045, orbit.minPhi, orbit.maxPhi);
+          if (orbit.dragMoved > 5) {
+            canvas.style.cursor = 'grabbing';
+            hoverBadgeEl.classList.remove('visible');
+          }
+          return;
+        }
+
+        // Hover indicator on desktop mice
+        if (e.pointerType === 'mouse' && e.target === canvas) {
+          const hovered = pickAtClientPos(e.clientX, e.clientY);
+          if (hovered && hovered.userData.interactive.type !== 'meadow') {
+            canvas.style.cursor = 'pointer';
+            hoverBadgeEl.textContent = hovered.userData.interactive.label;
+            hoverBadgeEl.style.left = e.clientX + 'px';
+            hoverBadgeEl.style.top = e.clientY + 'px';
+            hoverBadgeEl.classList.add('visible');
+          } else {
+            canvas.style.cursor = 'grab';
+            hoverBadgeEl.classList.remove('visible');
+          }
+        }
+      });
+
+      function finishPointer(e) {
+        const wasSingleClick =
+          orbit.isDragging &&
+          e.pointerId === orbit.activePointerId &&
+          orbit.dragMoved < 7;
+
+        activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) orbit.pinchDist = 0;
+        if (e.pointerId === orbit.activePointerId) {
+          orbit.isDragging = false;
+          orbit.activePointerId = null;
+          canvas.style.cursor = 'grab';
+        }
+        if (wasSingleClick && e.target === canvas) {
+          handleSceneClick(e.clientX, e.clientY);
+        }
+      }
+
+      window.addEventListener('pointerup', finishPointer);
+      window.addEventListener('pointercancel', finishPointer);
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbit.goalRadius = THREE.MathUtils.clamp(
+          orbit.goalRadius + e.deltaY * 0.011,
+          orbit.minRadius,
+          orbit.maxRadius
+        );
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // Main Animation Loop
+      // =========================================================================
+      let lastTs = performance.now();
+      let elapsed = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTs) / 1000, 0.05);
+        lastTs = now;
+        elapsed += dt;
+
+        // Smoothly track time-of-day slider changes
+        if (Math.abs(targetTimeNorm - currentTimeNorm) > 0.0004) {
+          currentTimeNorm += (targetTimeNorm - currentTimeNorm) * (1 - Math.exp(-9.0 * dt));
+          applyTimeOfDay(currentTimeNorm);
+        }
+
+        // Update shader time uniforms
+        grassUniforms.uTime.value = elapsed;
+        skyUniforms.uTime.value = elapsed;
+
+        // Gentle breeze through tree canopy
+        for (let i = 0; i < canopyPuffs.length; i++) {
+          const p = canopyPuffs[i];
+          const sw = Math.sin(elapsed * 1.35 + p.phase) * p.amp;
+          const sw2 = Math.cos(elapsed * 0.95 + p.phase * 1.3) * p.amp * 0.6;
+          p.mesh.position.set(p.basePos.x + sw, p.basePos.y + sw2 * 0.4, p.basePos.z + sw2);
+        }
+
+        // Gentle wind sway + rustle animation on bushes
+        for (let i = 0; i < bushes.length; i++) {
+          const b = bushes[i];
+          if (b.rustleAmp > 0.005) {
+            b.rustleTime += dt * 24.0;
+            b.rustleAmp *= Math.exp(-2.8 * dt);
+          } else {
+            b.rustleAmp = 0;
+          }
+          for (let j = 0; j < b.puffs.length; j++) {
+            const p = b.puffs[j];
+            const breeze = Math.sin(elapsed * 1.6 + p.phase) * 0.022;
+            const rustle = Math.sin(b.rustleTime + j * 1.9) * 0.13 * b.rustleAmp;
+            p.mesh.position.set(
+              p.basePos.x + breeze + rustle,
+              p.basePos.y + Math.abs(rustle) * 0.35,
+              p.basePos.z + breeze * 0.6 - rustle * 0.7
+            );
+          }
+        }
+
+        // Bursting bush leaf particles
+        for (let i = burstLeaves.length - 1; i >= 0; i--) {
+          const lf = burstLeaves[i];
+          lf.life -= dt;
+          if (lf.life <= 0) {
+            scene.remove(lf.mesh);
+            burstLeaves.splice(i, 1);
+            continue;
+          }
+          lf.vy -= 3.4 * dt;
+          lf.mesh.position.x += lf.vx * dt;
+          lf.mesh.position.y += lf.vy * dt;
+          lf.mesh.position.z += lf.vz * dt;
+          lf.mesh.rotation.x += 4.2 * dt;
+          lf.mesh.rotation.z += 3.1 * dt;
+          lf.mesh.scale.setScalar(Math.max(0.01, lf.life / lf.maxLife));
+        }
+
+        // Sway daisies & tulips with the same traveling wind field as the grass
+        for (let i = 0; i < swayFlowers.length; i++) {
+          const fl = swayFlowers[i];
+          const w = Math.sin(fl.wx * 0.28 + fl.wz * 0.18 - elapsed * 1.75 + fl.phase * 0.3) * fl.amp;
+          fl.mesh.rotation.z = -w;
+          fl.mesh.rotation.x = w * 0.55;
+        }
+
+        // Slowly drifting clouds across the sky
+        for (let i = 0; i < clouds.length; i++) {
+          const cl = clouds[i];
+          cl.group.position.x += cl.speed * dt;
+          cl.group.position.y = cl.baseY + Math.sin(elapsed * 0.35 + cl.phase) * 0.25;
+          if (cl.group.position.x > 64) {
+            cl.group.position.x = -64;
+          }
+        }
+
+        // Smoothly flying butterflies with lively wing flaps & turn banking
+        for (let i = 0; i < butterflies.length; i++) {
+          const bf = butterflies[i];
+          const t = elapsed * bf.speed + bf.phase;
+          const nx = bf.centerX + Math.sin(t) * bf.rx;
+          const nz = bf.centerZ + Math.sin(t * bf.freqRatio) * bf.rz * 0.78 + Math.cos(t * 0.7) * 0.6;
+          const ny = getGroundY(nx, nz) + bf.baseY + Math.sin(t * 2.3) * 0.42 + Math.cos(t * 1.1) * 0.18;
+
+          bf.prevPos.copy(bf.pos);
+          bf.pos.set(nx, ny, nz);
+          bf.root.position.copy(bf.pos);
+
+          if (elapsed > 0.05) {
+            const dx = bf.pos.x - bf.prevPos.x;
+            const dy = bf.pos.y - bf.prevPos.y;
+            const dz = bf.pos.z - bf.prevPos.z;
+            if (dx * dx + dz * dz > 1e-7) {
+              const heading = Math.atan2(dx, dz);
+              bf.root.rotation.y = heading;
+              bf.root.rotation.x = THREE.MathUtils.clamp(-dy * 4.5, -0.35, 0.35);
+            }
+          }
+
+          // Natural flap with brief soft glides on descent
+          const flapWave = Math.sin(elapsed * bf.flapSpeed + bf.phase * 3.0);
+          const flapAngle = 0.22 + flapWave * 0.88;
+          bf.wingL.rotation.z = flapAngle;
+          bf.wingR.rotation.z = -flapAngle;
+        }
+
+        // Dusk fireflies drifting & blinking warmly
+        if (fireflyOpacityGlobal > 0.01) {
+          fireflyGroup.visible = true;
+          for (let i = 0; i < fireflies.length; i++) {
+            const ff = fireflies[i];
+            const ft = elapsed * ff.speed + ff.phase;
+            ff.sprite.position.set(
+              ff.bx + Math.sin(ft) * 0.85,
+              ff.by + Math.sin(ft * 1.6) * 0.32,
+              ff.bz + Math.cos(ft * 0.9) * 0.85
+            );
+            const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * ff.blinkSpeed + ff.phase * 4.0));
+            ff.mat.opacity = fireflyOpacityGlobal * blink * 0.92;
+          }
+        } else {
+          fireflyGroup.visible = false;
+        }
+
+        // Update all 3 rabbits
+        for (let i = 0; i < rabbits.length; i++) {
+          updateRabbit(rabbits[i], dt, elapsed);
+        }
+
+        // Smooth camera damping
+        updateCamera(dt);
+
+        renderer.render(scene, camera);
+      }
+
+      // Reveal scene cleanly
+      const overlay = document.getElementById('status-overlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        setTimeout(() => overlay.remove(), 550);
+      }
+
+      // Expose tiny debug hook for automated visual verification (does not affect normal use)
+      window.__MEADOW__ = {
+        setTime(val) {
+          timeSlider.value = val;
+          currentTimeNorm = val / 100;
+          targetTimeNorm = val / 100;
+          applyTimeOfDay(currentTimeNorm);
+        },
+        clickObject(type) {
+          if (type === 'rabbit_shy') {
+            triggerShyFlee(shyRabbit);
+            showQuote('rabbit_shy', '🐾 Пугливый заяц испугался и скрылся прыжками в ягодных кустах!');
+          } else {
+            showQuote(type);
+          }
+        },
+        getRabbitStates() {
+          return rabbits.map((r) => ({ id: r.id, state: r.state, pos: r.root.position.toArray() }));
+        }
+      };
+
+      requestAnimationFrame(animate);
+    }
+  })();
+  </script>
+</body>
+</html>

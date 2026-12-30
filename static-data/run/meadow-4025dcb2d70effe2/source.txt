@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ecf1df">
+<title>Тихая поляна — маленький живой мир</title>
+<style>
+:root{--ink:#253c31;--muted:#68776a;--glass:rgba(255,255,245,.78);--edge:rgba(53,76,47,.15);--sky-top:#dae8df;--sky-low:#f5f2dc}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#edf0df;color:var(--ink);font-family:Arial,Helvetica,sans-serif}button,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #b47a46;outline-offset:5px}button{touch-action:manipulation}#landscape{position:fixed;inset:0;background:radial-gradient(ellipse at 48% 85%,var(--sky-low),transparent 65%),linear-gradient(var(--sky-top),var(--sky-low));transition:background .2s}canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}header{position:fixed;left:3.8%;right:3.8%;top:29px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:5}.brand{display:flex;align-items:center;gap:12px;font-size:17px;letter-spacing:-.5px}.brand svg{width:33px;height:38px}.brand span{display:block;font-size:9px;letter-spacing:2.4px;font-weight:400;margin-top:5px}.header-right{display:flex;gap:13px;align-items:center}.live{font-size:10px;letter-spacing:1.5px;display:flex;align-items:center;gap:7px}.live i{width:6px;height:6px;border-radius:50%;background:#638a51;box-shadow:0 0 0 4px #638a5115}.circle-btn{pointer-events:auto;border:1px solid var(--edge);border-radius:50%;width:42px;height:42px;display:grid;place-items:center;background:rgba(255,255,244,.35);backdrop-filter:blur(12px);transition:background .2s,transform .2s}.circle-btn:hover{background:#ffffeccc;transform:translateY(-2px)}.circle-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5}.intro{position:fixed;top:124px;left:4%;pointer-events:none;z-index:2;max-width:390px}.eyebrow{font-size:9px;letter-spacing:2.5px;margin:0 0 17px;color:var(--muted)}h1{font:normal clamp(37px,4.1vw,67px)/1.02 Georgia,'Times New Roman',serif;letter-spacing:-2.5px;margin:0}h1 em{font-weight:400;color:#63814e}.intro p{font-size:12px;line-height:1.8;color:var(--muted);max-width:270px;margin-top:21px}.intro .rule{width:30px;height:1px;background:#8a9c7b;margin-top:24px}.vertical{position:fixed;left:3.8%;top:55%;writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;letter-spacing:2px;color:var(--muted);pointer-events:none}.guide{position:fixed;bottom:26px;left:3.8%;font-size:10px;color:var(--muted);line-height:1.8;pointer-events:none}.guide b{font-weight:400;color:var(--ink)}.guide svg{width:13px;vertical-align:middle;margin-right:6px}.time-panel{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);width:350px;padding:18px 23px 14px;background:var(--glass);border:1px solid rgba(255,255,255,.65);box-shadow:0 12px 45px #243a2610;border-radius:20px;backdrop-filter:blur(20px);z-index:6}.time-head{display:flex;align-items:center;justify-content:space-between;font-size:10px;margin-bottom:15px}.time-title{display:flex;align-items:center;gap:8px;letter-spacing:.5px}.time-title svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.2}#time-label{font-size:9px;color:var(--muted)}input[type=range]{display:block;width:100%;height:4px;appearance:none;-webkit-appearance:none;border-radius:5px;background:linear-gradient(90deg,#bdcda4,#e5ae80,#8f88b4);cursor:pointer;margin:9px 0 13px}input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border:3px solid #fffef1;background:#4d6b42;border-radius:50%;box-shadow:0 1px 5px #1c342b45}input[type=range]::-moz-range-thumb{width:10px;height:10px;border:3px solid #fffef1;background:#4d6b42;border-radius:50%;box-shadow:0 1px 5px #1c342b45}.time-ticks{display:flex;justify-content:space-between;font-size:9px;color:var(--muted)}.time-ticks button{background:none;border:0;padding:0;font-size:9px;color:inherit}.time-ticks button:hover{color:var(--ink)}.quote{position:fixed;right:3.8%;bottom:30px;width:265px;z-index:5;transition:opacity .25s,transform .25s}.quote.changing{opacity:0;transform:translateY(7px)}.quote-top{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:8px;letter-spacing:1.7px;text-transform:uppercase}.quote-top:before{content:'';width:20px;height:1px;background:#8c9b7c}.quote blockquote{font:italic 16px/1.5 Georgia,serif;margin:13px 0 8px}.quote-source{font-size:9px;color:var(--muted)}#return{display:none;background:var(--glass);border:1px solid var(--edge);border-radius:20px;padding:8px 13px;margin-top:13px;font-size:10px}.hover-label{position:fixed;display:none;pointer-events:none;padding:7px 12px;background:#fffef2eb;border:1px solid #59704422;border-radius:20px;font-size:10px;box-shadow:0 5px 15px #18351a10;z-index:8}.hotspot{position:fixed;z-index:3;cursor:pointer;display:none;align-items:center;gap:7px;background:#fffef1d9;border:1px solid #ffffffa8;border-radius:20px;padding:7px 12px;box-shadow:0 5px 15px #243a2610;font-size:9px;backdrop-filter:blur(8px);transform:translate(-50%,-100%)}.hotspot i{height:5px;width:5px;border-radius:50%;background:#809361;box-shadow:0 0 0 3px #80936120}.hotspot:hover{background:#fffff6}.loading{position:fixed;inset:0;background:#edf0e2;z-index:20;display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .5s}.loading h2{font:italic 32px Georgia,serif;margin:20px}.loading p{font-size:12px;line-height:1.8;max-width:360px;margin:12px auto}.loader{width:30px;height:30px;border:1px solid #b3c49d;border-top:2px solid #567b48;border-radius:50%;animation:spin 1.1s linear infinite;margin:auto}.loading.hidden{opacity:0;pointer-events:none}.loading button{border:1px solid #98a98a;background:none;border-radius:20px;padding:10px 20px}.legend{position:fixed;right:3.8%;top:124px;display:flex;gap:7px;align-items:center;font-size:9px;letter-spacing:.7px;color:var(--muted);pointer-events:none}.legend span{width:19px;height:1px;background:#91a17e}.help{position:fixed;top:85px;right:3.8%;padding:16px 20px;background:var(--glass);border:1px solid var(--edge);border-radius:16px;backdrop-filter:blur(18px);z-index:9;width:270px;font-size:11px;line-height:1.8;display:none}.help.visible{display:block}.help strong{font:normal 20px Georgia,serif;display:block;margin-bottom:8px}.help p{margin:6px 0;color:var(--muted)}
+@media(max-width:1000px){.intro{top:112px;max-width:260px}h1{font-size:48px}.quote{width:205px}.quote blockquote{font-size:14px}.guide{max-width:180px}.time-panel{width:300px}.legend{display:none}}
+@media(max-width:700px){header{top:20px;left:6%;right:6%}.brand{font-size:15px}.brand span{font-size:8px}.header-right{gap:7px}.live{display:none}.circle-btn{width:35px;height:35px}.intro{top:99px;left:6%;max-width:85%}.eyebrow{font-size:8px;margin-bottom:12px}h1{font-size:39px;letter-spacing:-1.7px}h1 br{display:none}h1 em{display:block}.intro p{max-width:210px;font-size:10px;line-height:1.6;margin-top:13px}.intro .rule,.vertical,.guide{display:none}.time-panel{bottom:20px;width:88%;max-width:360px;padding:16px 21px 13px;border-radius:17px}.quote{bottom:140px;left:6%;right:auto;width:88%;pointer-events:none}.quote blockquote{font-size:13px;line-height:1.45;margin:8px 0 4px;max-width:340px}.quote-top{font-size:7px}.quote-source{font-size:8px}#return{pointer-events:auto;font-size:9px;padding:6px 10px;position:absolute;right:0;top:0;margin:0}.hotspot{font-size:8px;padding:6px 9px}.help{right:6%;top:70px}.time-head{margin-bottom:13px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.loader{animation:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="landscape"><canvas id="scene" aria-label="Интерактивная 3D-поляна. Перетаскивайте для вращения, нажимайте на объекты, чтобы читать цитаты." tabindex="0"></canvas></div>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 46" fill="none" aria-hidden="true"><path d="M13 24C2 1 15-3 19 20C21-7 35 0 26 24C39 32 32 43 21 43C7 43 3 31 13 24Z" stroke="currentColor" stroke-width="1.5"/><path d="M13 31h.1m13 0h.1" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m18 35 3 2 3-2" stroke="currentColor" stroke-linecap="round"/></svg><div><b>тихая поляна</b><span>МЕСТО ДЛЯ ПАУЗЫ</span></div></div>
+ <div class="header-right"><div class="live"><i></i><span id="live-text">МИР ЖИВЁТ</span></div><button class="circle-btn" id="pause" aria-label="Приостановить анимацию" title="Приостановить анимацию"><svg id="pause-icon" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12"/></svg></button><button class="circle-btn" id="reset" aria-label="Вернуть исходный вид" title="Вернуть исходный вид"><svg viewBox="0 0 20 20"><path d="M4 8a6 6 0 1 1 0 5M4 3v5h5"/></svg></button><button class="circle-btn" id="help-button" aria-label="Как управлять поляной" aria-expanded="false" title="Как управлять поляной"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M8 7a2 2 0 0 1 4 0c0 2-2 2-2 4m0 2v1"/></svg></button></div>
+</header>
+<main class="intro"><div class="eyebrow">МАЛЕНЬКИЙ МИР · БОЛЬШАЯ ПАУЗА</div><h1>Там, где<br> живёт <em>тишина.</em></h1><p>Ветер в траве. Облака над головой.<br>И ни одного срочного дела.</p><div class="rule"></div></main>
+<div class="legend"><span></span> ЖИВАЯ МИНИАТЮРА / 01</div><div class="vertical">ВДОХНИТЕ. ОСМОТРИТЕСЬ. ОСТАНЬТЕСЬ.</div>
+<div class="guide"><b>У каждой детали — своя история.</b><br>Нажмите на неё, чтобы услышать.<br><span style="font-size:9px;opacity:.7">Перетащите — вращать · Колесо — ближе</span></div>
+<section class="time-panel" aria-label="Настройки времени суток"><div class="time-head"><span class="time-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.5 3.5 5 5m10 10 1.5 1.5m-13 0L5 15M15 5l1.5-1.5"/></svg>Время на поляне</span><span id="time-label">14:00 · День</span></div><input type="range" id="time" min="0" max="100" value="12" step="0.1" aria-label="Время суток: день, закат, сумерки"><div class="time-ticks"><button data-time="0">День</button><button data-time="55">Закат</button><button data-time="100">Сумерки</button></div></section>
+<aside class="quote" id="quote" aria-live="polite" aria-atomic="true"><div class="quote-top" id="quote-object">ШЁПОТ ПОЛЯНЫ</div><blockquote id="quote-text">«Мир полон волшебства, терпеливо ждущего, когда наши чувства станут острее».</blockquote><div class="quote-source" id="quote-source">— Слова для тихой паузы</div><button id="return">Позвать зайчонка ↗</button></aside>
+<button class="hotspot" id="bunny-hint" aria-label="Нажать на пугливого зайчонка Пуха"><i></i>Пух · знакомиться осторожно</button><div class="hover-label" id="hover-label"></div>
+<aside class="help" id="help"><strong>Побудьте здесь.</strong><p>Перетаскивайте поляну мышью или пальцем. Колесо мыши или жест двумя пальцами приближают мир.</p><p>Нажмите на зайца, дерево, цветок, камень, облако или бабочку — у каждого есть своя цитата.</p><p>Маленький Пух очень пуглив: он убежит в кусты. Позовите его кнопкой под цитатой.</p><p>Слайдер меняет время суток. Пробел — пауза; стрелки — вращение; + / − — масштаб; Esc — закрыть подсказку.</p></aside>
+<div class="loading" id="loading" role="status"><div><div class="loader"></div><h2>Поляна просыпается…</h2><p id="loading-note">Ещё мгновение — и можно никуда не спешить.</p></div></div>
+<script>
+// A classic CDN script works from file:// without imports, fetches or a local server.
+(function loadThree(){
+ let attempt=0;
+ const urls=['https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js','https://unpkg.com/three@0.160.1/build/three.min.js'];
+ function next(){if(attempt>=urls.length){fail('Не удалось загрузить Three.js. Для первого открытия нужен интернет. Проверьте подключение и откройте файл снова.');return}const s=document.createElement('script');s.src=urls[attempt++];s.onload=()=>{try{startMeadow()}catch(e){console.error(e);fail('Браузер не смог открыть 3D-поляну. Проверьте, что включены WebGL и аппаратное ускорение.')}};s.onerror=next;document.head.appendChild(s)}
+ function fail(message){document.querySelector('.loader').style.display='none';document.querySelector('.loading h2').textContent='Поляна пока недоступна';document.getElementById('loading-note').textContent=message;const b=document.createElement('button');b.textContent='Попробовать снова';b.onclick=()=>location.reload();document.getElementById('loading-note').after(b)}next();
+})();
+function startMeadow(){
+'use strict';
+const $=id=>document.getElementById(id), T=THREE, TAU=Math.PI*2;
+const canvas=$('scene'), renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
+const scene=new T.Scene();scene.fog=new T.FogExp2('#e5edda',.012);
+const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.1,150);
+const world=new T.Group();scene.add(world);
+let seed=62381;function rnd(a=0,b=1){seed=(seed*1664525+1013904223)>>>0;return a+(b-a)*(seed/4294967296)}
+const smooth=x=>x*x*(3-2*x), clamp=T.MathUtils.clamp, lerp=T.MathUtils.lerp;
+const sphereGeo=new T.SphereGeometry(1,20,14), leafGeo=new T.IcosahedronGeometry(1,2), rockGeo=new T.DodecahedronGeometry(1,0);
+function mat(color,extra={}){return new T.MeshStandardMaterial({color,roughness:.88,...extra})}
+const materials={cream:mat('#f5ead6'),pink:mat('#e8ada5'),eye:mat('#25332f',{roughness:.3}),shine:new T.MeshBasicMaterial({color:'#fffceb'}),wood:mat('#806044'),cut:mat('#c7a071'),stem:mat('#426c3b'),white:mat('#fff8db'),yellow:mat('#e4b942'),grass:mat('#789543'),soil:mat('#7a6347',{flatShading:true}),rim:mat('#536b35')};
+function mesh(geo,material,parent,pos=[0,0,0],scale=[1,1,1]){const m=new T.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function ball(parent,material,pos,scale,geo=sphereGeo){return mesh(geo,material,parent,pos,scale)}
+const pickables=[];
+function interactive(root,name,text,source='Записки тихой поляны',action=null){root.userData.story={name,text,source,action};pickables.push(root);return root}
+let quoteTimer;
+function showQuote(story){clearTimeout(quoteTimer);$('quote').classList.add('changing');quoteTimer=setTimeout(()=>{$('quote-object').textContent=story.name;$('quote-text').textContent='«'+story.text+'».';$('quote-source').textContent='— '+story.source;$('quote').classList.remove('changing')},180)}
+const hemi=new T.HemisphereLight('#fff5d6','#71804f',2.5);scene.add(hemi);
+const sunLight=new T.DirectionalLight('#fff0c7',3.4);sunLight.position.set(-7,13,5);sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);sunLight.shadow.camera.left=-11;sunLight.shadow.camera.right=11;sunLight.shadow.camera.top=11;sunLight.shadow.camera.bottom=-11;sunLight.shadow.camera.near=1;sunLight.shadow.camera.far=55;sunLight.shadow.bias=-.00035;sunLight.shadow.normalBias=.035;sunLight.shadow.radius=4;scene.add(sunLight,sunLight.target);
+const fill=new T.DirectionalLight('#dcebf7',.55);fill.position.set(5,6,-8);scene.add(fill);
+// The island: gently irregular grass edge, layered soil and tiny roots.
+const earth=new T.Group();world.add(earth);
+mesh(new T.CylinderGeometry(6.65,5.9,1.02,72,3),materials.soil,earth,[0,-.64,0]);
+mesh(new T.CylinderGeometry(6.77,6.65,.22,72),materials.rim,earth,[0,-.13,0]);
+const lawn=mesh(new T.CylinderGeometry(6.78,6.74,.12,96),materials.grass,earth,[0,-.025,0]);
+interactive(earth,'Лужайка','Иногда самое важное — просто почувствовать землю под ногами.');
+const edgeMats=['#617b3d','#7a9247','#8a9e51'].map(c=>mat(c,{flatShading:true}));
+for(let i=0;i<85;i++){const a=i/85*TAU,r=6.6;ball(earth,edgeMats[i%3],[Math.cos(a)*r,-.08,Math.sin(a)*r],[rnd(.18,.37),rnd(.1,.16),rnd(.2,.35)],leafGeo)}
+for(let i=0;i<36;i++){const a=rnd(0,TAU);ball(earth,mat(i%2?'#a1875c':'#65563e'),[Math.cos(a)*6.12,rnd(-.95,-.38),Math.sin(a)*6.12],[rnd(.07,.17),rnd(.04,.09),rnd(.06,.14)],rockGeo)}
+// One instanced draw call for thousands of individually bent grass blades.
+const bladeGeo=new T.BufferGeometry();const v=[],indices=[];
+for(let i=0;i<=4;i++){const y=i/4;v.push(-.048*(1-y),y*.57,0,.048*(1-y),y*.57,0);if(i<4){let n=i*2;indices.push(n,n+1,n+2,n+1,n+3,n+2)}}
+bladeGeo.setAttribute('position',new T.Float32BufferAttribute(v,3));bladeGeo.setIndex(indices);bladeGeo.computeVertexNormals();
+const wind={value:0},grassMat=mat('#8aab50',{side:T.DoubleSide});
+grassMat.onBeforeCompile=shader=>{shader.uniforms.uWind=wind;shader.vertexShader='uniform float uWind;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vec4 rootPos = instanceMatrix * vec4(0.0,0.0,0.0,1.0);
+float wave = sin(uWind*1.65 + rootPos.x*.65 + rootPos.z*.48) + .38*sin(uWind*2.9+rootPos.z*1.7);
+transformed.x += wave*position.y*position.y*.55;
+transformed.z += sin(uWind*1.1+rootPos.x*.7)*position.y*position.y*.24;`)};
+const grass=new T.InstancedMesh(bladeGeo,grassMat,10500),dummy=new T.Object3D(),color=new T.Color();
+for(let i=0;i<10500;i++){let a=rnd(0,TAU),r=Math.sqrt(rnd())*6.65,x=Math.cos(a)*r,z=Math.sin(a)*r;const path=Math.exp(-Math.pow((x-.5*Math.sin(z))/.95,2))*.6;dummy.position.set(x,.045,z);dummy.rotation.set(0,rnd(0,TAU),rnd(-.18,.18));dummy.scale.setScalar(rnd(.45,1.25)*(1-path*.55));dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);color.setHSL(rnd(.205,.26),rnd(.37,.58),rnd(.27,.43));grass.setColorAt(i,color)}grass.receiveShadow=true;grass.frustumCulled=false;world.add(grass);
+// Tree with branching trunk, broad lobed crown and a handful of individual leaves.
+const tree=new T.Group();tree.position.set(-3.15,.02,-1.9);world.add(tree);
+function branch(parent,from,to,r1,r2,material=materials.wood){const a=new T.Vector3(...from),b=new T.Vector3(...to),d=b.clone().sub(a);const m=mesh(new T.CylinderGeometry(r2,r1,d.length(),9),material,parent,a.clone().add(b).multiplyScalar(.5).toArray());m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
+branch(tree,[0,0,0],[-.15,3.25,.05],.48,.22);branch(tree,[-.08,1.5,0],[-1.23,3.65,-.05],.26,.1);branch(tree,[-.1,2.4,0],[1.05,3.8,.35],.23,.08);branch(tree,[-.1,2.65,0],[-.35,4.25,-.7],.2,.07);
+for(let i=0;i<7;i++){const a=i/7*TAU;branch(tree,[0,.33,0],[Math.cos(a)*.85,.04,Math.sin(a)*.8],.16,.04)}
+const crown=new T.Group();tree.add(crown);const canopyMats=['#5b823c','#759549','#8ca452','#648943','#9dac5c'].map(c=>mat(c,{flatShading:true}));
+for(let i=0;i<34;i++){const a=rnd(0,TAU),r=Math.sqrt(rnd())*1.75;ball(crown,canopyMats[i%5],[Math.cos(a)*r-.1,3.8+rnd(-.1,1.1)-r*.1,Math.sin(a)*r],[rnd(.75,1.3),rnd(.67,1.05),rnd(.75,1.2)],leafGeo)}
+interactive(tree,'Старое дерево','Всё, что растёт медленно, умеет слушать ветер.');
+// A stump with concentric growth rings, little bark ridges and mushrooms.
+const stump=new T.Group();stump.position.set(-3.5,.07,1.8);world.add(stump);
+mesh(new T.CylinderGeometry(.54,.68,.78,13),materials.wood,stump,[0,.35,0]);mesh(new T.CylinderGeometry(.5,.5,.035,40),materials.cut,stump,[0,.755,0]);
+const ringMat=mat('#94714d');for(let i=1;i<=5;i++){const ring=mesh(new T.TorusGeometry(i*.08,.006,4,48),ringMat,stump,[.02,.778,.01]);ring.rotation.x=Math.PI/2}
+for(let i=0;i<9;i++){const a=i/9*TAU;branch(stump,[Math.cos(a)*.56,0,Math.sin(a)*.56],[Math.cos(a)*.5,.65,Math.sin(a)*.5],.035,.025)}
+for(let i=0;i<3;i++){const x=-.7-i*.13,z=.25+i*.15;branch(stump,[x,0,z],[x,.2+i*.08,z],.035,.025,materials.cream);ball(stump,mat('#bf7350'),[x,.22+i*.08,z],[.16,.08,.16])}
+interactive(stump,'Пень с кольцами памяти','В каждом прожитом годе есть что-то, что стоит сохранить.');
+// Bushes are placed behind the fleeing rabbit's final destination.
+const bushes=[];const bushMats=['#426c3d','#557c42','#69894b','#7b9853'].map(c=>mat(c,{flatShading:true}));
+function bush(x,z,s){const g=new T.Group();g.position.set(x,0,z);world.add(g);for(let i=0;i<11;i++){const a=rnd(0,TAU),r=rnd(0,.8)*s;ball(g,bushMats[i%4],[Math.cos(a)*r,rnd(.35,.75)*s,Math.sin(a)*r],[rnd(.45,.75)*s,rnd(.4,.7)*s,rnd(.4,.7)*s],leafGeo)}interactive(g,'Кусты-шептуны','У каждого должно быть место, где можно спрятаться и снова стать смелым.');bushes.push(g);return g}
+bush(3.8,-2.2,1.2);bush(-4.6,-.4,.8);bush(1.8,-4.5,.8);bush(4.5,1.6,.55);
+const rocks=[];for(const [x,z,s] of [[-1.6,-3.5,.63],[4.6,-.4,.65],[4.1,2.5,.4],[-4.6,2.9,.32],[-1.1,-3,.25]]){const g=new T.Group();g.position.set(x,.12,z);world.add(g);const stone=ball(g,mat('#9caa92',{flatShading:true}),[0,.22*s,0],[s,s*.7,s*.85],rockGeo);stone.rotation.set(rnd(0,1),rnd(0,3),.2);ball(g,canopyMats[1],[-s*.1,s*.65,-s*.1],[s*.7,s*.08,s*.45],leafGeo);interactive(g,'Тёплый камень','Не обязательно куда-то идти, чтобы быть частью большого путешествия.');rocks.push(g)}
+// Decorative flowers are batched by geometry/material to keep the meadow light.
+const batches=new Map();
+function stamp(key,geo,material,pos,scale,rot=[0,0,0]){if(!batches.has(key))batches.set(key,{geo,material,matrices:[]});dummy.position.set(...pos);dummy.scale.set(...scale);dummy.rotation.set(...rot);dummy.updateMatrix();batches.get(key).matrices.push(dummy.matrix.clone())}
+const stemGeo=new T.CylinderGeometry(.018,.025,1,5),petalGeo=new T.SphereGeometry(1,8,6),flowerHeads=[];
+const tulipMats=['#da806d','#e6a25a','#e1afab'].map(c=>mat(c));
+for(let i=0;i<70;i++){const a=rnd(0,TAU),r=rnd(2.5,6.25),x=Math.cos(a)*r,z=Math.sin(a)*r,h=rnd(.3,.57);stamp('stems',stemGeo,materials.stem,[x,h/2,z],[1,h,1]);stamp('leaf',petalGeo,bushMats[2],[x+.08,h*.4,z],[.14,.025,.05],[0,rnd(0,3),.6]);const isTulip=i%3===0;
+ if(!isTulip){stamp('centers',petalGeo,materials.yellow,[x,h+.015,z],[.075,.045,.075]);for(let j=0;j<8;j++){const t=j/8*TAU;stamp('petals',petalGeo,materials.white,[x+Math.cos(t)*.1,h,z+Math.sin(t)*.1],[.09,.023,.04],[0,-t,0])}}
+ else {for(let j=0;j<5;j++){const t=j/5*TAU,k=i%3+(Math.floor(i/3)%3);stamp('tulip'+k,petalGeo,tulipMats[k%3],[x+Math.cos(t)*.045,h+.06,z+Math.sin(t)*.045],[.068,.12,.052],[Math.sin(t)*.22,0,-Math.cos(t)*.22])}}
+ flowerHeads.push({x,z,h,isTulip});
+}
+for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.material,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=true;m.receiveShadow=true;world.add(m)}
+const colliderMat=new T.MeshBasicMaterial({visible:false});
+for(const f of flowerHeads){const p=mesh(sphereGeo,colliderMat,world,[f.x,f.h,f.z],[.21,.25,.21]);interactive(p,f.isTulip?'Тюльпаны':'Ромашки',f.isTulip?'Расцветай в своём темпе. Весна никуда не торопится.':'Счастье часто прячется в самых простых вещах.')}
+// Rabbits. Their local forward axis is +Z. Ear pivots and nose stay independent.
+const rabbits=[];
+function rabbit(name,x,z,size,furColor,angle,shy=false){
+ const root=new T.Group();root.position.set(x,.06,z);root.rotation.y=angle;root.scale.setScalar(size);world.add(root);
+ const rig=new T.Group();root.add(rig);const fur=mat(furColor),lightFur=mat(new T.Color(furColor).lerp(new T.Color('#fff8e5'),.35));
+ ball(rig,fur,[0,.64,0],[.43,.58,.49]);ball(rig,lightFur,[0,.58,.33],[.32,.37,.21]);
+ ball(rig,fur,[-.32,.38,-.1],[.27,.35,.31]);ball(rig,fur,[.32,.38,-.1],[.27,.35,.31]);
+ const feet=[];for(const s of [-1,1]){feet.push(ball(rig,lightFur,[s*.31,.13,.22],[.2,.14,.36]));ball(rig,lightFur,[s*.23,.36,.4],[.115,.3,.13])}
+ ball(rig,lightFur,[0,.55,-.48],[.22,.22,.22]);const head=new T.Group();head.position.set(0,1.27,.28);rig.add(head);ball(head,fur,[0,0,0],[.38,.36,.34]);
+ for(const s of [-1,1]){ball(head,lightFur,[s*.105,-.12,.27],[.145,.115,.105]);const eye=ball(head,materials.eye,[s*.2,.07,.273],[.046,.061,.031]);eye.rotation.y=s*.27;ball(head,materials.shine,[s*.194,.09,.3],[.014,.018,.009])}
+ const nose=new T.Group();nose.position.set(0,-.08,.367);head.add(nose);ball(nose,materials.pink,[0,0,0],[.053,.034,.025]);
+ const mouthMat=new T.LineBasicMaterial({color:'#9d8273'});const mouth=new T.BufferGeometry().setFromPoints([new T.Vector3(0,-.105,.37),new T.Vector3(0,-.155,.368),new T.Vector3(-.043,-.17,.35),new T.Vector3(0,-.155,.368),new T.Vector3(.043,-.17,.35)]);head.add(new T.Line(mouth,mouthMat));
+ const whiskerMat=new T.LineBasicMaterial({color:'#b3aa97',transparent:true,opacity:.6});for(const s of [-1,1])for(let j=0;j<3;j++){const geo=new T.BufferGeometry().setFromPoints([new T.Vector3(s*.13,-.12,.34),new T.Vector3(s*.45,-.12+(j-1)*.047,.31)]);head.add(new T.Line(geo,whiskerMat))}
+ const ears=[];for(const s of [-1,1]){const ear=new T.Group();ear.position.set(s*.19,.25,-.025);ear.rotation.z=-s*.16;head.add(ear);ball(ear,fur,[0,.41,0],[.125,.49,.105]);ball(ear,materials.pink,[0,.43,.085],[.073,.35,.027]);ears.push(ear)}
+ const r={name,root,rig,head,nose,ears,feet,home:new T.Vector3(x,.06,z),size,shy,phase:rnd(0,TAU),wait:rnd(1.3,3.5),mode:'idle',clock:0,hop:null,fleeing:false,hidden:false,steps:0,angle};rabbits.push(r);
+ interactive(root,name,shy?'Иногда смелость начинается с маленького прыжка. Я пока побуду в кустах!':'Можно просто сидеть на солнце. Это тоже хороший план.', 'Записки тихой поляны',shy?()=>flee(r):null);return r;
+}
+const big=rabbit('Снежок · большой заяц',-.8,1.45,1.16,'#f2ecdc',.38);
+const middle=rabbit('Клевер · средний заяц',-2.75,.05,.87,'#afb5a9',.67);
+const baby=rabbit('Пух · маленький зайчонок',2.05,2.15,.64,'#d4b691',-.38,true);
+function startHop(r,to,fast=false){r.mode='hop';r.clock=0;r.hop={from:r.root.position.clone(),to,duration:fast?.62:.92,height:fast?.63:.48};const dir=to.clone().sub(r.root.position);r.goalAngle=Math.atan2(dir.x,dir.z)}
+function flee(r){if(r.fleeing||r.hidden)return;r.fleeing=true;r.steps=0;r.wait=0;r.mode='idle';r.rig.scale.set(1,1,1);r.root.position.y=.06;$('bunny-hint').style.display='none';$('return').style.display='inline-block';if(paused){setPause(false)}}
+function returnBaby(){baby.hidden=false;baby.fleeing=false;baby.root.visible=true;baby.root.position.copy(baby.home);baby.root.rotation.y=baby.angle;baby.mode='idle';baby.wait=2;baby.rig.scale.set(1,1,1);$('return').style.display='none';showQuote({name:'Пух вернулся',text:'Смелее становиться легче, когда знаешь, что тебя ждут.',source:'Записки тихой поляны'})}
+$('return').onclick=returnBaby;
+// Butterflies: four wings hinge at their roots rather than scaling the body.
+const butterflies=[];
+const wingGeo=new T.Shape();wingGeo.moveTo(0,0);wingGeo.bezierCurveTo(.12,.45,.53,.47,.4,.15);wingGeo.bezierCurveTo(.5,-.18,.17,-.3,0,0);
+const wingShape=new T.ShapeGeometry(wingGeo,16);
+for(let i=0;i<7;i++){const g=new T.Group();world.add(g);const body=ball(g,materials.eye,[0,0,0],[.025,.13,.025]);const wings=[];const wm=mat(['#edc568','#d9a2ab','#e8d9a9'][i%3],{side:T.DoubleSide});for(const s of [-1,1]){const p=new T.Group();p.scale.x=s;g.add(p);mesh(wingShape,wm,p);const dot=ball(p,materials.wood,[.23,.14,.006],[.05,.075,.009]);wings.push(p)}g.scale.setScalar(rnd(.45,.7));interactive(g,'Бабочка','Лёгкость приходит, когда перестаёшь держаться за всё сразу.');butterflies.push({g,wings,phase:rnd(0,TAU),radius:rnd(2,5),speed:rnd(.19,.34)})}
+// Quiet moving clouds and a softly glowing sun, all generated in code.
+const clouds=[];const cloudMaterial=new T.MeshStandardMaterial({color:'#fff9e9',roughness:1,transparent:true,opacity:.91});
+for(let i=0;i<5;i++){const c=new T.Group();c.position.set(-12+i*5,rnd(7,9.8),-8-rnd(0,6));scene.add(c);const s=rnd(.7,1.1);for(let j=0;j<6;j++)ball(c,cloudMaterial,[(j-2.5)*.55,rnd(-.1,.3),rnd(-.22,.22)],[rnd(.65,.95)*s,rnd(.4,.7)*s,rnd(.4,.7)*s]);interactive(c,'Плывущее облако','Позволь мыслям проплывать мимо. Не за каждой нужно следовать.');clouds.push({g:c,base:c.position.x,speed:rnd(.035,.075)})}
+const sun=new T.Group();scene.add(sun);const sunMat=new T.MeshBasicMaterial({color:'#fff3b7'});ball(sun,sunMat,[0,0,0],[.67,.67,.67]);
+const glowCanvas=document.createElement('canvas');glowCanvas.width=128;glowCanvas.height=128;const cx=glowCanvas.getContext('2d'),gradient=cx.createRadialGradient(64,64,5,64,64,64);gradient.addColorStop(0,'rgba(255,230,151,.65)');gradient.addColorStop(.25,'rgba(255,226,148,.2)');gradient.addColorStop(1,'rgba(255,224,140,0)');cx.fillStyle=gradient;cx.fillRect(0,0,128,128);const glow=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(glowCanvas),transparent:true,depthWrite:false}));glow.scale.set(5,5,1);sun.add(glow);interactive(sun,'Солнце','Даже самый долгий день находит время для красивого прощания.');
+// Twilight fireflies and stars appear gradually with the light.
+const fireflies=new T.Group();world.add(fireflies);const fireMat=new T.MeshBasicMaterial({color:'#f4e8a0',transparent:true,opacity:0});for(let i=0;i<28;i++)ball(fireflies,fireMat,[rnd(-5,5),rnd(.4,2.8),rnd(-4,4)],[.022,.022,.022]);
+const starGeo=new T.BufferGeometry(),starPos=[];for(let i=0;i<120;i++)starPos.push(rnd(-40,40),rnd(10,30),rnd(-35,-17));starGeo.setAttribute('position',new T.Float32BufferAttribute(starPos,3));const starMat=new T.PointsMaterial({color:'#f5eeeb',size:.075,transparent:true,opacity:0,depthWrite:false});scene.add(new T.Points(starGeo,starMat));
+let timeTarget=.12,timeValue=.12;
+const palettes=[{top:'#dce9e1',low:'#f3f0d8',fog:'#e1e9d4',sun:'#fff1cc',sky:'#edf4da',ground:'#72814f',ink:'#253c31',muted:'#68776a'},{top:'#dab5a2',low:'#f4d9b1',fog:'#e6c6a2',sun:'#ffbb78',sky:'#f0ccb0',ground:'#887264',ink:'#453b34',muted:'#7c6b60'},{top:'#596580',low:'#a59ba9',fog:'#888b9e',sun:'#b6b6e8',sky:'#a1b4e4',ground:'#4f586a',ink:'#eef0e1',muted:'#d4d9cf'}];
+function mixPalette(key,v){const k=v<.55?0:1,t=v<.55?v/.55:(v-.55)/.45;return new T.Color(palettes[k][key]).lerp(new T.Color(palettes[k+1][key]),smooth(clamp(t,0,1)))}
+function setTimeLabel(){const v=Number($('time').value)/100,hours=13+v*8,h=Math.floor(hours),m=Math.floor((hours-h)*60);$('time-label').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+' · '+(v<.32?'День':v<.78?'Закат':'Сумерки');$('time').setAttribute('aria-valuetext',$('time-label').textContent)}
+$('time').oninput=()=>{timeTarget=Number($('time').value)/100;setTimeLabel()};document.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{$('time').value=b.dataset.time;$('time').oninput()});setTimeLabel();
+function lighting(dt){timeValue=lerp(timeValue,timeTarget,1-Math.exp(-dt*7));const v=timeValue;
+ document.documentElement.style.setProperty('--sky-top',mixPalette('top',v).getStyle());document.documentElement.style.setProperty('--sky-low',mixPalette('low',v).getStyle());document.documentElement.style.setProperty('--ink',mixPalette('ink',v).getStyle());document.documentElement.style.setProperty('--muted',mixPalette('muted',v).getStyle());document.documentElement.style.setProperty('--glass',v>.8?'rgba(63,74,89,.73)':'rgba(255,255,245,.78)');
+ scene.fog.color.copy(mixPalette('fog',v));sunLight.color.copy(mixPalette('sun',v));hemi.color.copy(mixPalette('sky',v));hemi.groundColor.copy(mixPalette('ground',v));sunLight.intensity=lerp(3.4,.22,smooth(v));hemi.intensity=lerp(2.4,.78,smooth(v));fill.intensity=lerp(.55,.8,v);renderer.toneMappingExposure=lerp(1.15,.92,v);
+ const a=lerp(1.1,-.12,v);sun.position.set(-9+v*16,Math.sin(a)*11+1,-9);sunLight.position.set(sun.position.x,Math.max(.7,sun.position.y),3-v*4);sunMat.color.copy(mixPalette('sun',v));sun.scale.setScalar(1+v*.3);cloudMaterial.color.copy(mixPalette('sky',v));starMat.opacity=Math.max(0,(v-.72)/.28)*.8;fireMat.opacity=Math.max(0,(v-.6)/.4)*.9;
+}
+// Small, bounded orbit controller without an additional dependency.
+let yaw=.38,pitch=.48,distance=24,targetYaw=yaw,targetPitch=pitch,targetDistance=distance,drag=null,pinch=null,moved=false;
+const pointers=new Map();let width=innerWidth,height=innerHeight;
+function resize(){width=innerWidth;height=innerHeight;camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));}addEventListener('resize',resize);
+function cameraUpdate(dt){const f=1-Math.exp(-dt*9);yaw=lerp(yaw,targetYaw,f);pitch=lerp(pitch,targetPitch,f);distance=lerp(distance,targetDistance,f);const mobile=width<700,ratio=width/height,fit=mobile?Math.max(1,1.22/ratio):ratio<1.4?1.16:1;const d=distance*fit;const target=new T.Vector3(0,mobile?1.65:1.5,0);camera.position.set(Math.sin(yaw)*Math.cos(pitch)*d,Math.sin(pitch)*d,Math.cos(yaw)*Math.cos(pitch)*d);camera.lookAt(target);if(!mobile)camera.setViewOffset(width,height,-width*.07,-height*.025,width,height);else camera.setViewOffset(width,height,0,-height*.02,width,height)}
+const raycaster=new T.Raycaster(),pointer=new T.Vector2(),hover=$('hover-label');
+function hitAt(x,y){pointer.set(x/width*2-1,-y/height*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(pickables,true);for(const hit of hits){let o=hit.object;if(!o.visible)continue;let hidden=false;for(let p=o;p;p=p.parent)if(!p.visible)hidden=true;if(hidden)continue;while(o&&!o.userData.story)o=o.parent;if(o)return o.userData.story}return null}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};moved=false;hover.style.display='none';if(pointers.size===2){const p=[...pointers.values()];pinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);moved=true}});
+canvas.addEventListener('pointermove',e=>{
+ if(pointers.has(e.pointerId)){const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const p=[...pointers.values()],d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(pinch)targetDistance=clamp(targetDistance*pinch/Math.max(10,d),17,32);pinch=d;moved=true;return}
+ if(drag){if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)moved=true;targetYaw-=(e.clientX-prev.x)*.005;targetPitch=clamp(targetPitch+(e.clientY-prev.y)*.003,.22,.95)}
+ }else{const s=hitAt(e.clientX,e.clientY);canvas.style.cursor=s?'pointer':'grab';if(s){hover.textContent=s.name;hover.style.display='block';hover.style.left=Math.min(e.clientX+15,width-hover.offsetWidth-12)+'px';hover.style.top=Math.min(e.clientY+17,height-45)+'px'}else hover.style.display='none'}
+});
+function pointerEnd(e){if(!moved&&drag&&pointers.size===1){const s=hitAt(e.clientX,e.clientY)||{name:'Небо над поляной',text:'Пусть хотя бы одно мгновение сегодня принадлежит только вам.',source:'Записки тихой поляны'};showQuote(s);if(s.action)s.action()}pointers.delete(e.pointerId);pinch=null;drag=null;hover.style.display='none';}
+canvas.addEventListener('pointerup',pointerEnd);canvas.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);drag=null;pinch=null;moved=true});canvas.addEventListener('pointerleave',()=>hover.style.display='none');canvas.addEventListener('wheel',e=>{e.preventDefault();targetDistance=clamp(targetDistance+e.deltaY*.012,17,32)},{passive:false});
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setPause(value){paused=value;$('pause').setAttribute('aria-label',paused?'Продолжить анимацию':'Приостановить анимацию');$('pause').title=paused?'Продолжить анимацию':'Приостановить анимацию';$('pause-icon').innerHTML=paused?'<path d="m7 4 9 6-9 6Z"/>':'<path d="M7 4v12M13 4v12"/>';$('live-text').textContent=paused?'ТИХАЯ ПАУЗА':'МИР ЖИВЁТ';$('pause').setAttribute('aria-pressed',String(paused))}setPause(paused);
+$('pause').onclick=()=>setPause(!paused);$('reset').onclick=()=>{targetYaw=.38;targetPitch=.48;targetDistance=24};
+$('help-button').onclick=()=>{const on=$('help').classList.toggle('visible');$('help-button').setAttribute('aria-expanded',String(on))};
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('help').classList.remove('visible');$('help-button').setAttribute('aria-expanded','false')}if(/INPUT|BUTTON/.test(document.activeElement.tagName))return;if(e.code==='Space'){e.preventDefault();setPause(!paused)}if(e.key==='ArrowLeft'){e.preventDefault();targetYaw+=.1}if(e.key==='ArrowRight'){e.preventDefault();targetYaw-=.1}if(e.key==='ArrowUp'){e.preventDefault();targetPitch=clamp(targetPitch+.06,.22,.95)}if(e.key==='ArrowDown'){e.preventDefault();targetPitch=clamp(targetPitch-.06,.22,.95)}if(e.key==='+'||e.key==='=')targetDistance=clamp(targetDistance-1,17,32);if(e.key==='-')targetDistance=clamp(targetDistance+1,17,32)});
+$('bunny-hint').onclick=()=>{showQuote(baby.root.userData.story);flee(baby)};
+function animalUpdate(r,dt,t){if(r.hidden)return;const phase=t+r.phase;
+ r.ears.forEach((e,i)=>{e.rotation.z=(i?-.16:.16)+Math.sin(phase*2.3+i*2)*.075+Math.pow(Math.max(0,Math.sin(phase*.8+i)),12)*.16;e.rotation.x=Math.sin(phase*1.4+i)*.06});r.nose.scale.setScalar(1+Math.sin(t*13+r.phase)*.075);r.head.rotation.y=Math.sin(phase*.57)*.18;r.head.rotation.z=Math.sin(phase*.8)*.025;
+ if(r.mode==='idle'){r.wait-=dt;r.rig.position.y=Math.sin(phase*2.7)*.013;if(r.wait<=0){let to;if(r.fleeing){const goal=new T.Vector3(3.8,.06,-2.55);const remaining=Math.max(1,5-r.steps);to=r.root.position.clone().lerp(goal,1/remaining);r.steps++}else{const a=rnd(0,TAU);to=r.home.clone().add(new T.Vector3(Math.sin(a)*rnd(.15,.55),0,Math.cos(a)*rnd(.1,.4)))}startHop(r,to,r.fleeing)}}
+ if(r.mode==='hop'){r.clock+=dt;const hop=r.hop,prep=.13,u=clamp((r.clock-prep)/hop.duration,0,1);let delta=r.goalAngle-r.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));r.root.rotation.y+=delta*Math.min(1,dt*12);
+ if(r.clock<prep){const c=Math.sin(r.clock/prep*Math.PI/2);r.rig.scale.set(1+c*.07,1-c*.12,1+c*.05);r.rig.position.y=-c*.02}else{r.root.position.lerpVectors(hop.from,hop.to,u);r.root.position.y=.06+4*u*(1-u)*hop.height;r.rig.scale.set(1-.035*Math.sin(u*Math.PI),1+.07*Math.sin(u*Math.PI),1);r.rig.rotation.x=Math.cos(u*Math.PI)*.09;r.rig.position.y=0;r.feet.forEach(f=>f.rotation.x=-Math.sin(u*Math.PI)*.3)}
+ if(u>=1){r.root.position.copy(hop.to);r.mode='land';r.clock=0}}
+ if(r.mode==='land'){r.clock+=dt;const u=clamp(r.clock/.24,0,1),c=Math.sin(u*Math.PI)*(1-u);r.rig.scale.set(1+c*.15,1-c*.23,1+c*.1);r.rig.rotation.x*=Math.exp(-dt*18);r.feet.forEach(f=>f.rotation.x=0);if(u>=1){r.mode='idle';r.wait=r.fleeing?.08:rnd(2.5,5.8);r.rig.scale.set(1,1,1);r.rig.rotation.x=0;if(r.fleeing&&r.steps>=5){r.hidden=true;r.root.visible=false}}}
+}
+let last=performance.now(),elapsed=0,disposed=false;
+function frame(now){if(disposed)return;requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;lighting(dt);cameraUpdate(dt);
+ if(!paused&&!document.hidden){elapsed+=dt;wind.value=elapsed;crown.rotation.z=Math.sin(elapsed*.72)*.012;for(let i=0;i<bushes.length;i++)bushes[i].rotation.z=Math.sin(elapsed*1.2+i)*.012;rabbits.forEach(r=>animalUpdate(r,dt,elapsed));
+ for(const b of butterflies){const a=elapsed*b.speed+b.phase;b.g.position.set(Math.sin(a)*b.radius,1.5+Math.sin(a*2.1)*.7,Math.cos(a*.83)*b.radius);b.g.rotation.set(.2,Math.atan2(Math.cos(a),-Math.sin(a*.83)*.83),Math.sin(a*1.7)*.2);b.wings.forEach((w,i)=>w.rotation.y=Math.sin(elapsed*17+b.phase)*1.05*(i?1:-1))}
+ for(const c of clouds)c.g.position.x=((c.base+elapsed*c.speed+17)%34)-17;fireflies.children.forEach((f,i)=>{f.position.y+=Math.sin(elapsed*1.4+i)*dt*.07;f.position.x+=Math.sin(elapsed*.7+i)*dt*.035;f.scale.setScalar(.022*(.7+Math.sin(elapsed*2+i)*.3))})}
+ const hint=$('bunny-hint');if(!baby.fleeing&&!baby.hidden){const p=baby.root.position.clone().add(new T.Vector3(0,1.65,0)).project(camera);const x=(p.x*.5+.5)*width,y=(-p.y*.5+.5)*height;const mobile=width<700;hint.style.display=p.z<1&&x>30&&x<width-30&&y>(mobile?250:100)&&y<height-(mobile?245:160)?'flex':'none';hint.style.left=x+'px';hint.style.top=y+'px'}else hint.style.display='none';renderer.render(scene,camera);
+}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;$('loading').style.display='flex';$('loading').classList.remove('hidden');document.querySelector('.loader').style.display='none';document.querySelector('.loading h2').textContent='Поляна отдыхает';$('loading-note').textContent='Графический контекст прерван. Обновите страницу, чтобы вернуться.'});
+cameraUpdate(1);lighting(1);renderer.render(scene,camera);requestAnimationFrame(frame);$('loading').classList.add('hidden');setTimeout(()=>$('loading').style.display='none',600);
+// Read-only diagnostics for checking rendering without exposing implementation in the UI.
+window.meadow={get state(){return{rabbits:rabbits.map(r=>({name:r.name,mode:r.mode,hidden:r.hidden,fleeing:r.fleeing,position:r.root.position.toArray()})),time:timeValue,paused,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles}},scene,camera,renderer};
+}
+</script>
+</body>
+</html>
